@@ -26,17 +26,34 @@ MeshDI is a Java dependency injection framework. It provides a lightweight API f
 - JDK 25 or newer
 - Gradle (the wrapper scripts are in the repository, the wrapper jar is not committed)
 
-## Build
+## Build and test
 
-```bash
-./gradlew build
-```
+Common tasks (list them with `./gradlew tasks --group meshdi`):
 
-## Test
+| Task | What it does |
+|---|---|
+| `./gradlew quickCheck` | Compiles everything, examples included, and runs the unit tests. No Javadoc, no jars. The fast loop while coding. |
+| `./gradlew testUnit` | Unit tests of every library: every test class except `*IntegrationTest`. |
+| `./gradlew testIntegration` | Integration tests only: real module jars and fake Maven repositories. |
+| `./gradlew testAll` | Every library test. |
+| `./gradlew testCore` | Tests of `meshdi-api`, `meshdi-core` and `meshdi-processor`. |
+| `./gradlew testModuleit` | Tests of the `meshdi-moduleit` projects. |
+| `./gradlew fastBuild` | Library jars plus all tests, without sources and Javadoc jars. |
+| `./gradlew buildLibs` | Full build of the library projects (jars, sources, Javadoc, tests). Skips the examples. |
+| `./gradlew build` | Full build of everything, examples included. |
+| `./gradlew publishLibsLocal` | Publishes the libraries to the local Maven repository (`~/.m2`). |
 
-```bash
-./gradlew test
-```
+Every `test*` group task writes one merged HTML report to `build/reports/tests/<task>/index.html`, also when a test fails.
+
+Options for any test task:
+
+- `-Ptest.verbose` logs every test and its output, not only failures and skipped tests.
+- `-Ptest.failFast` stops a test task at the first failure.
+- A single project and class work as usual: `./gradlew :meshdi-core:test --tests '*SingletonScopeTest'`.
+
+Each project also has its own `unitTest` and `integrationTest` tasks, so `./gradlew :meshdi-core:unitTest` runs one project.
+
+The projects compile with a JDK 25 toolchain whatever JDK runs Gradle. The `.env` file with publishing credentials is only needed to publish.
 
 ## Basic Usage
 
@@ -78,8 +95,9 @@ MyService service = context.getResolver().get(serviceKey);
 ## Example
 
 ```bash
-./gradlew :meshdi-example:app:copyJar :meshdi-example:root-module:copyJar :meshdi-example:tool-module:copyJar
-cd build/example-run && java -jar app-*-all.jar
+./gradlew runExample        # assembles build/example-run and runs the host there
+./gradlew assembleExample   # only assembles: host jar plus modules/
+./gradlew cleanExample      # deletes build/example-run, including downloaded libraries
 ```
 
 Pass `-Pmeshdi.example.dir=/some/path` to assemble the example somewhere else.

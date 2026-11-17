@@ -10,13 +10,10 @@ dependencies {
 
     testImplementation(libs.google.compile.testing)
 
-
-
 }
 
-tasks.test {
-    useJUnitPlatform()
-
+// Applies to test, unitTest and integrationTest: compile-testing runs javac in the test JVM.
+tasks.withType<Test>().configureEach {
     jvmArgs(
         "--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
         "--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED",

@@ -1,4 +1,6 @@
 import io.github.klahap.dotenv.DotEnvBuilder
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
     java
@@ -7,7 +9,7 @@ plugins {
 }
 
 val rootEnvVars = DotEnvBuilder.dotEnv {
-    addFile("$rootDir/.env")
+    addFileIfExists("$rootDir/.env")
 }
 
 allprojects {
@@ -25,6 +27,15 @@ allprojects {
 
 }
 
+// Test options, set with -P on the command line:
+//   -Ptest.verbose   log every test and its standard output, not only failures
+//   -Ptest.failFast  stop a test task at the first failing test
+val testVerbose = providers.gradleProperty("test.verbose").isPresent
+val testFailFast = providers.gradleProperty("test.failFast").isPresent
+
+/// Test classes whose name ends with this suffix run in `integrationTest`, every other class in `unitTest`.
+val integrationTestPattern = "**/*IntegrationTest*"
+
 subprojects {
 
     apply(plugin = "java-library")
@@ -33,8 +44,41 @@ subprojects {
 
     extra["envVars"] = rootEnvVars
 
-    tasks.test {
+    java {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+    }
+
+    tasks.withType<Test>().configureEach {
         useJUnitPlatform()
+        failFast = testFailFast
+        testLogging {
+            events(TestLogEvent.FAILED, TestLogEvent.SKIPPED)
+            if (testVerbose) {
+                events(TestLogEvent.PASSED, TestLogEvent.STANDARD_OUT, TestLogEvent.STANDARD_ERROR)
+            }
+            exceptionFormat = TestExceptionFormat.FULL
+            showCauses = true
+            showStackTraces = true
+        }
+    }
+
+    val testSourceSet = the<SourceSetContainer>()["test"]
+
+    tasks.register<Test>("unitTest") {
+        description = "Runs the unit tests: every test class except *IntegrationTest."
+        group = "verification"
+        testClassesDirs = testSourceSet.output.classesDirs
+        classpath = testSourceSet.runtimeClasspath
+        exclude(integrationTestPattern)
+    }
+
+    tasks.register<Test>("integrationTest") {
+        description = "Runs the integration tests: test classes named *IntegrationTest."
+        group = "verification"
+        testClassesDirs = testSourceSet.output.classesDirs
+        classpath = testSourceSet.runtimeClasspath
+        include(integrationTestPattern)
+        mustRunAfter("unitTest")
     }
 
     dependencies {
@@ -58,8 +102,10 @@ subprojects {
         java {
             withSourcesJar()
             withJavadocJar()
+        }
 
-            toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+        tasks.withType<Javadoc>().configureEach {
+            (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
         }
 
         publishing {
@@ -73,8 +119,8 @@ subprojects {
                         uri("https://reposlite.nimbra.net/releases")
 
                     credentials {
-                        username = rootEnvVars["REPO_USERNAME"]?.toString()
-                        password = rootEnvVars["REPO_PASSWORD"]?.toString()
+                        username = rootEnvVars["REPO_USERNAME"]
+                        password = rootEnvVars["REPO_PASSWORD"]
                     }
 
                     authentication {
@@ -95,4 +141,117 @@ subprojects {
 
     }
 
+}
+
+// ---------------------------------------------------------------------------
+// Convenience tasks. Run `./gradlew tasks --group meshdi` to list them.
+// ---------------------------------------------------------------------------
+
+val coreProjects = listOf(":meshdi-api", ":meshdi-core", ":meshdi-processor")
+val moduleitProjects = listOf(":meshdi-moduleit:api", ":meshdi-moduleit:core", ":meshdi-moduleit:processor")
+val libraryProjects = coreProjects + moduleitProjects
+val exampleModuleProjects = listOf(":meshdi-example:root-module", ":meshdi-example:tool-module")
+
+fun tasksOf(projects: List<String>, task: String) = projects.map { "$it:$task" }
+
+/// Registers a task that runs the given test tasks and merges their results into
+/// build/reports/tests/<name>/index.html, also when a test fails.
+fun registerTestGroup(name: String, description: String, testTasks: List<String>) {
+    val report = tasks.register<TestReport>("${name}Report") {
+        this.description = "Merges the results of $name into build/reports/tests/$name."
+        destinationDirectory = layout.buildDirectory.dir("reports/tests/$name")
+        testTasks.forEach { path ->
+            val projectPath = path.substringBeforeLast(":")
+            val taskName = path.substringAfterLast(":")
+            // The directory, not the task output: a task dependency would skip the report when a test fails.
+            testResults.from(project(projectPath).layout.buildDirectory.dir("test-results/$taskName/binary"))
+        }
+    }
+    tasks.register(name) {
+        group = "meshdi"
+        this.description = description
+        dependsOn(testTasks)
+        finalizedBy(report)
+    }
+    // A failed test task stops the group task from running, and with it the group's finalizer.
+    // When the group was asked for, the test tasks themselves trigger the report, so it is written on failure too.
+    if (gradle.startParameter.taskNames.any { it == name || it == ":$name" }) {
+        testTasks.forEach { path ->
+            project(path.substringBeforeLast(":")).tasks.named(path.substringAfterLast(":")) { finalizedBy(report) }
+        }
+    }
+}
+
+registerTestGroup(
+    "testAll",
+    "Runs every library test and writes one merged report.",
+    tasksOf(libraryProjects, "test")
+)
+registerTestGroup(
+    "testCore",
+    "Runs the tests of meshdi-api, meshdi-core and meshdi-processor.",
+    tasksOf(coreProjects, "test")
+)
+registerTestGroup(
+    "testModuleit",
+    "Runs the tests of the meshdi-moduleit projects.",
+    tasksOf(moduleitProjects, "test")
+)
+registerTestGroup(
+    "testUnit",
+    "Runs only the unit tests of every library (fast feedback loop).",
+    tasksOf(libraryProjects, "unitTest")
+)
+registerTestGroup(
+    "testIntegration",
+    "Runs only the integration tests of every library (real module jars, fake Maven repositories).",
+    tasksOf(libraryProjects, "integrationTest")
+)
+
+tasks.register("quickCheck") {
+    group = "meshdi"
+    description = "Compiles everything, examples included, and runs the unit tests. No Javadoc, no jars."
+    dependsOn(tasksOf(libraryProjects + exampleModuleProjects + ":meshdi-example:app", "testClasses"))
+    dependsOn(tasksOf(libraryProjects, "unitTest"))
+}
+
+tasks.register("buildLibs") {
+    group = "meshdi"
+    description = "Builds the library projects (jars, sources, Javadoc) and runs all their tests. Skips the examples."
+    dependsOn(tasksOf(libraryProjects, "build"))
+}
+
+tasks.register("fastBuild") {
+    group = "meshdi"
+    description = "Builds the library jars and runs all tests, without sources and Javadoc jars."
+    dependsOn(tasksOf(libraryProjects, "jar"))
+    dependsOn(tasksOf(libraryProjects, "test"))
+}
+
+tasks.register("publishLibsLocal") {
+    group = "meshdi"
+    description = "Publishes the library projects to the local Maven repository (~/.m2) for use in other builds."
+    dependsOn(tasksOf(libraryProjects, "publishToMavenLocal"))
+}
+
+tasks.register("assembleExample") {
+    group = "meshdi"
+    description = "Assembles the runnable example (host jar plus module jars) into build/example-run."
+    dependsOn(tasksOf(listOf(":meshdi-example:app") + exampleModuleProjects, "copyJar"))
+}
+
+tasks.register("runExample") {
+    group = "meshdi"
+    description = "Assembles the example and runs it from build/example-run."
+    dependsOn(":meshdi-example:app:runExample")
+}
+
+val exampleRunDir: Any = providers.gradleProperty("meshdi.example.dir").orNull
+    ?.let { file(it) }
+    ?: layout.buildDirectory.dir("example-run")
+
+tasks.register<Delete>("cleanExample") {
+    group = "meshdi"
+    description = "Deletes build/example-run (or -Pmeshdi.example.dir), including the libraries the example downloaded."
+    delete(exampleRunDir)
 }

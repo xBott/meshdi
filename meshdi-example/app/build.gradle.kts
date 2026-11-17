@@ -25,3 +25,12 @@ tasks.register<Copy>("copyJar") {
     from(tasks.shadowJar)
     into(exampleRunDir)
 }
+
+tasks.register<JavaExec>("runExample") {
+    group = "meshdi"
+    description = "Runs the example host from the assembled example directory, so it finds modules/ there."
+    dependsOn(":assembleExample")
+    classpath(tasks.shadowJar)
+    mainClass = "me.bottdev.example.app.App"
+    workingDir(exampleRunDir)
+}
