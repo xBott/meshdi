@@ -29,9 +29,15 @@ public class AsyncModuleClassLoaderLeakDetector implements ModuleClassLoaderLeak
     private final ScheduledExecutorService scheduler;
     private volatile BiConsumer<String, Boolean> onResult = (_, _) -> {};
 
-    /// Delays of the GC nudges after the first unload of a batch.
+    /// Delays of the GC nudges after the first unload of a batch. Follow-up nudges continue while an unload waits.
     private static final List<Duration> DEFAULT_GC_NUDGES =
             List.of(Duration.ZERO, Duration.ofMillis(300), Duration.ofMillis(1000));
+
+    /// After the initial nudges, collections are requested again while an unload is still waiting, starting at this
+    /// interval and doubling up to [#MAX_FOLLOW_UP_INTERVAL]. A loader released late (for example when a library
+    /// thread that pinned it ends) is then reported as freed instead of leaked, as long as it happens before the timeout.
+    private static final Duration FIRST_FOLLOW_UP_INTERVAL = Duration.ofSeconds(2);
+    private static final Duration MAX_FOLLOW_UP_INTERVAL = Duration.ofSeconds(10);
 
     private final List<Duration> gcNudges;
     /// True while a round of nudges is scheduled. Unloads arriving in that window share the round,
@@ -65,7 +71,25 @@ public class AsyncModuleClassLoaderLeakDetector implements ModuleClassLoaderLeak
             nudgeAndDrain(delay.toMillis());
             last = Math.max(last, delay.toMillis());
         }
-        scheduler.schedule(() -> nudgeRoundActive.set(false), last, TimeUnit.MILLISECONDS);
+        long firstInterval = FIRST_FOLLOW_UP_INTERVAL.toMillis();
+        scheduler.schedule(() -> followUp(firstInterval), last + firstInterval, TimeUnit.MILLISECONDS);
+    }
+
+    /// Keeps requesting collections, less and less often, until no unload is waiting any more.
+    private void followUp(long interval) {
+        if (waiters.isEmpty()) {
+            nudgeRoundActive.set(false);
+            // An unload may have started between the check and the reset; it must not be left without nudges.
+            if (!waiters.isEmpty()) scheduleNudgeRound();
+            return;
+        }
+        try {
+            System.gc();
+        } finally {
+            drainQueue();
+        }
+        long next = Math.min(interval * 2, MAX_FOLLOW_UP_INTERVAL.toMillis());
+        scheduler.schedule(() -> followUp(next), next, TimeUnit.MILLISECONDS);
     }
 
     @Override

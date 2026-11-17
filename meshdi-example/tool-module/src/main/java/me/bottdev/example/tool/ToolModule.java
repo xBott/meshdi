@@ -74,6 +74,10 @@ public class ToolModule {
 
     @OnLifecycleEvent(BeanLifecycleEventType.PRE_DESTROY)
     public void onStop() {
+        // OkHttp keeps a thread pool and idle connections alive after the module stops. Release them,
+        // otherwise its threads keep running in the host until their keep-alive ends.
+        client.dispatcher().executorService().shutdown();
+        client.connectionPool().evictAll();
         System.out.println("TOOL MODULE IS STOPPED SUCCESSFULLY!");
     }
 

@@ -340,6 +340,14 @@ class SimpleModuleHandle implements InternalModuleHandle {
 
         sink.accept(new ModuleUnloadDiagnostic.Unloaded(moduleId, version));
 
+        // Threads started by module code inherited its loader as context class loader and would pin it.
+        List<String> released = ModuleHandleSupport.releaseContextClassLoader(
+                unloadedClassLoader, SimpleModuleHandle.class.getClassLoader()
+        );
+        if (!released.isEmpty()) {
+            sink.accept(new ModuleUnloadDiagnostic.ContextClassLoaderReleased(moduleId, released));
+        }
+
         if (unloadedClassLoader == null) {
             return CompletableFuture.completedFuture(new LeakDetectorResult.Disabled());
         }

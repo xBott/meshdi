@@ -35,6 +35,25 @@ final class ModuleHandleSupport {
         return () -> thread.setContextClassLoader(previous);
     }
 
+    /// Replaces `loader` as the context class loader of every live platform thread that still uses it.
+    ///
+    /// A thread inherits the context class loader of the thread that creates it. Threads started while module code
+    /// runs (thread pools of HTTP clients, watchdogs, schedulers) therefore keep the module's class loader
+    /// reachable after unload, until they end. Resetting them lets the loader be collected.
+    /// Virtual threads are not visited.
+    ///
+    /// @return names of the threads that were changed.
+    static List<String> releaseContextClassLoader(ClassLoader loader, ClassLoader replacement) {
+        if (loader == null) return List.of();
+        List<String> released = new ArrayList<>();
+        for (Thread thread : Thread.getAllStackTraces().keySet()) {
+            if (thread.getContextClassLoader() != loader) continue;
+            thread.setContextClassLoader(replacement);
+            released.add(thread.getName());
+        }
+        return released;
+    }
+
     @FunctionalInterface
     interface ContextClassLoaderScope extends AutoCloseable {
         @Override

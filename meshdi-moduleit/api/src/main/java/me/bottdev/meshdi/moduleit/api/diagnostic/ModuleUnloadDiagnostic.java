@@ -6,6 +6,7 @@ import me.bottdev.kern.commons.diagnostic.DiagnosticSeverity;
 import me.bottdev.meshdi.moduleit.api.ModuleState;
 import org.semver4j.Semver;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,7 +20,8 @@ public sealed interface ModuleUnloadDiagnostic extends Diagnostic permits
         ModuleUnloadDiagnostic.Freed,
         ModuleUnloadDiagnostic.Leaked,
         ModuleUnloadDiagnostic.SkippedPersistent,
-        ModuleUnloadDiagnostic.LeakCheckDisabled
+        ModuleUnloadDiagnostic.LeakCheckDisabled,
+        ModuleUnloadDiagnostic.ContextClassLoaderReleased
 {
 
     record IncorrectState(@NonNull String id, @NonNull ModuleState actualState) implements ModuleUnloadDiagnostic {
@@ -117,5 +119,22 @@ public sealed interface ModuleUnloadDiagnostic extends Diagnostic permits
         public String message() { return "Module classloader leak check disabled: " + id; }
         @Override
         public Map<String, Object> details() { return Map.of("module_id", id); }
+    }
+
+    /// Threads that still had the module's class loader as their context class loader when the module was unloaded.
+    /// They were started while module code ran (for example by an HTTP client created in a bean) and inherited it.
+    /// Their context class loader was replaced, so they no longer keep the module in memory.
+    record ContextClassLoaderReleased(@NonNull String id, @NonNull List<String> threads) implements ModuleUnloadDiagnostic {
+        @Override
+        public DiagnosticSeverity severity() { return DiagnosticSeverity.WARN; }
+        @Override
+        public String type() { return "module_unload_context_class_loader_released"; }
+        @Override
+        public String message() {
+            return "Threads started by module \"" + id + "\" are still running after unload, their context class loader was reset: "
+                    + String.join(", ", threads);
+        }
+        @Override
+        public Map<String, Object> details() { return Map.of("module_id", id, "threads", threads); }
     }
 }
