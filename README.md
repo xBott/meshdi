@@ -105,3 +105,7 @@ Pass `-Pmeshdi.example.dir=/some/path` to assemble the example somewhere else.
 ## Project Status
 
 MeshDI is currently in early development.
+
+## License
+
+Copyright 2026 xBott. Licensed under the [Apache License 2.0](LICENSE).
