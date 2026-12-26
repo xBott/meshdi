@@ -3,7 +3,7 @@ dependencies {
 
     api(libs.kern.dependency.simple)
     api(libs.bundles.kern.meta)
-    implementation(libs.google.auto.service)
+    compileOnly(libs.google.auto.service)
     implementation(libs.java.poet)
 
     annotationProcessor(libs.google.auto.service)

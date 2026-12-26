@@ -4,7 +4,7 @@ dependencies {
 
     api(libs.bundles.kern.meta)
     testImplementation(libs.google.compile.testing)
-    implementation(libs.google.auto.service)
+    compileOnly(libs.google.auto.service)
     annotationProcessor(libs.google.auto.service)
 
 }
