@@ -1,0 +1,44 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a minor version can contain breaking changes.
+
+## 0.1.0 (unreleased)
+
+The first release. The changes are compared with `0.0.16-SNAPSHOT`.
+
+### Removed
+
+- Field targets of `@Inject` and `@Dependency`. Use constructor injection.
+- The empty artifact `meshdi-moduleit`. Use its submodules, such as `meshdi-moduleit-core`.
+
+### Changed
+
+**meshdi-core**
+- `get` throws an exception when a bean is missing, and `find` returns an empty `Optional`.
+- Binding the same key twice is an error. Use `override` to replace a binding.
+- A bean that several visible contexts have is reported as ambiguous.
+- Eager beans are created in the order of their dependencies.
+- `PRE_DESTROY` handlers run before `dispose`, and a bean that fails to be destroyed does not stop the others.
+
+**meshdi-moduleit**
+- The module descriptor is a data file, so no code of a module runs while it is discovered. Modules built with an older version must be rebuilt.
+- Repositories of a module must use `https` and are used only for its own isolated libraries.
+- Exported packages are visible only to modules that depend on the exporter, and two modules cannot export the same package.
+- `RESTARTING` and `RESTART_FAILED` are deprecated, because nothing uses them.
+
+**Dependencies**
+- Kern is updated to `0.1.0`.
+- Users of the annotation processors no longer download `auto-service`.
+
+### Added
+
+- Diagnostics for beans that fail to be destroyed, rejected repositories, export conflicts and invalid descriptors.
+- The Apache 2.0 license.
+
+### Fixed
+
+- The mesh, singletons and the module manager can be used from several threads.
+- A module that fails to start is rolled back, and can be started again or unloaded.
+- A missing optional module dependency does not stop a module from starting.
+- One broken jar does not stop other modules from being found.
+- The class loader of a module is closed on unload, and threads that still hold it are released.
