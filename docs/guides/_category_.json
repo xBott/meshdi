@@ -1,0 +1,11 @@
+{
+  "label": "Guides",
+  "position": 3,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "title": "Guides",
+    "slug": "/guides",
+    "description": "How each part of MeshDI works, with examples."
+  }
+}
