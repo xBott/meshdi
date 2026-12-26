@@ -6,8 +6,6 @@ description: Annotations, options, states and packages of MeshDI on one page.
 
 # Reference
 
-For every class and method, see the [Javadoc](pathname:///meshdi/api/).
-
 ## Component annotations
 
 ### `@Component`
