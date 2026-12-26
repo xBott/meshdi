@@ -1,110 +1,263 @@
 # MeshDI
 
-MeshDI is a Java dependency injection framework. It provides a lightweight API for registering bindings, resolving beans, managing bean lifecycle, and composing multiple contexts into a mesh.
+MeshDI is a dependency injection framework for Java. It checks dependencies at compile time, connects several contexts into a graph, and can load and unload modules while the application runs.
+
+> MeshDI is still in development. The API can change between versions until `1.0.0`.
 
 ## Modules
 
-- `meshdi-api` - public API, annotations, scopes, lifecycle contracts, and exceptions.
-- `meshdi-core` - default container implementation, binding container, bean resolver, scopes, and context mesh logic.
-- `meshdi-processor` - annotation processor support for MeshDI metadata.
-- `meshdi-moduleit` - module layer for meshdi.
-- `meshdi-example` - example usage of meshdi framework with modules.
-
-## Features
-
-- Constructor and factory bindings
-- Singleton and prototype scopes
-- Lazy and eager initialization strategies
-- `@Inject`, `@Dependency`, `@Component`, and `@OnLifecycleEvent` annotations
-- Context graph / mesh support
-- Compile-time dependency analysis
-- Dynamic Module loading / unloading
-- Semantic Version resolution
-
-## Requirements
-
-- JDK 25 or newer
-- Gradle (the wrapper scripts are in the repository, the wrapper jar is not committed)
-
-## Build and test
-
-Common tasks (list them with `./gradlew tasks --group meshdi`):
-
-| Task | What it does |
+| Module | What it does |
 |---|---|
-| `./gradlew quickCheck` | Compiles everything, examples included, and runs the unit tests. No Javadoc, no jars. The fast loop while coding. |
-| `./gradlew testUnit` | Unit tests of every library: every test class except `*IntegrationTest`. |
-| `./gradlew testIntegration` | Integration tests only: real module jars and fake Maven repositories. |
-| `./gradlew testAll` | Every library test. |
-| `./gradlew testCore` | Tests of `meshdi-api`, `meshdi-core` and `meshdi-processor`. |
-| `./gradlew testModuleit` | Tests of the `meshdi-moduleit` projects. |
-| `./gradlew fastBuild` | Library jars plus all tests, without sources and Javadoc jars. |
-| `./gradlew buildLibs` | Full build of the library projects (jars, sources, Javadoc, tests). Skips the examples. |
-| `./gradlew build` | Full build of everything, examples included. |
-| `./gradlew publishLibsLocal` | Publishes the libraries to the local Maven repository (`~/.m2`). |
+| `meshdi-core` | Contexts, bindings, scopes and the mesh that connects contexts |
+| `meshdi-processor` | Annotation processor that finds components, checks their dependencies and generates their definitions |
+| `meshdi-moduleit-core` | Loads, starts, stops and unloads modules from jars, each with its own class loader |
+| `meshdi-moduleit-processor` | Annotation processor that writes the descriptor of a module into its jar |
 
-Every `test*` group task writes one merged HTML report to `build/reports/tests/<task>/index.html`, also when a test fails.
+`meshdi-api` and `meshdi-moduleit-api` contain the shared interfaces and annotations and are added automatically.
 
-Options for any test task:
+## Installation
 
-- `-Ptest.verbose` logs every test and its output, not only failures and skipped tests.
-- `-Ptest.failFast` stops a test task at the first failure.
-- A single project and class work as usual: `./gradlew :meshdi-core:test --tests '*SingletonScopeTest'`.
+MeshDI needs **Java 25** or newer.
 
-Each project also has its own `unitTest` and `integrationTest` tasks, so `./gradlew :meshdi-core:unitTest` runs one project.
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://reposlite.nimbra.net/releases")
+}
 
-The projects compile with a JDK 25 toolchain whatever JDK runs Gradle. The `.env` file with publishing credentials is only needed to publish.
+dependencies {
+    implementation("me.bottdev:meshdi-core:<version>")
+    annotationProcessor("me.bottdev:meshdi-processor:<version>")
+}
+```
 
-## Basic Usage
+You can find the published versions [here](https://reposlite.nimbra.net/#/releases/me/bottdev).
+
+An application that loads modules uses `meshdi-moduleit-core` instead of `meshdi-core`. A module needs only the API and both processors:
+
+```kotlin
+dependencies {
+    compileOnly("me.bottdev:meshdi-moduleit-api:<version>")
+    annotationProcessor("me.bottdev:meshdi-processor:<version>")
+    annotationProcessor("me.bottdev:meshdi-moduleit-processor:<version>")
+}
+```
+
+## Examples
+
+Imports are left out.
+
+### Components
+
+Mark classes with `@Component`, and MeshDI creates them and passes their dependencies to the constructor. Missing and circular dependencies are compile errors:
 
 ```java
-import me.bottdev.kern.commons.key.SimpleTypedKey;
-import me.bottdev.meshdi.core.builders.SimpleContextBuilder;
+@Component
+public class Database {
 
-var serviceKey = SimpleTypedKey.of(MyService.class);
+    @OnLifecycleEvent(BeanLifecycleEventType.POST_CONSTRUCT)
+    public void connect() {
+        System.out.println("Connected");
+    }
 
-var context = new SimpleContextBuilder()
+    @OnLifecycleEvent(BeanLifecycleEventType.PRE_DESTROY)
+    public void disconnect() {
+        System.out.println("Disconnected");
+    }
+
+    public String findUser(int id) {
+        return "User " + id;
+    }
+
+}
+```
+
+```java
+@Component
+public class UserService {
+
+    private final Database database;
+
+    @Inject
+    public UserService(Database database) {
+        this.database = database;
+    }
+
+    public String greet(int id) {
+        return "Hello, " + database.findUser(id);
+    }
+
+}
+```
+
+The context finds all generated components:
+
+```java
+Context context = SimpleContextBootstrap.bootstrap(Main.class.getClassLoader())
         .id("app")
-        .construct(serviceKey, binding -> binding
-                .implementation(MyService.class)
-                .singleton()
-                .lazy())
         .build();
 
 context.start();
 
-MyService service = context.getResolver().get(serviceKey);
+String greeting = context.get(UserService.class).greet(1); // Hello, User 1
+
+context.dispose(); // Disconnected
 ```
 
-## Resolution rules
+Components are lazy singletons by default. Use `@Component(init = InitializationStrategy.EAGER)` to create one when the context starts, and `scope = ScopeType.PROTOTYPE` to get a new instance each time.
 
-- `get` throws `BeanResolvationException` when nothing is bound to the key. Use `find`, which returns an `Optional`, for beans that may be absent.
-- A dependency marked `@Dependency(link = DependencyLink.OPTIONAL)` is injected as `null` when it is absent.
-- Binding the same key twice in one context fails with `DuplicateBindingException`. Use `override(...)` on the builder to replace a binding on purpose.
-- In a mesh, a key bound by more than one reachable context fails with `MeshAmbiguousLookupException` instead of picking one silently.
-- A singleton is created once even under concurrent access and is published only after its `POST_CONSTRUCT` handlers have completed.
-- `@Inject` marks a constructor and `@Dependency` marks a constructor parameter. Field injection is not supported.
+### Bindings
 
-## Modules
+Beans can also be registered by hand, for example to bind an interface to its implementation:
 
-- The `@Module` annotation processor writes the module descriptor into the jar as a data file (`ModuleDescriptorCodec` format). Loading a candidate never executes code from the jar before the module is accepted. Modules built with an older processor must be rebuilt.
-- Repositories declared by a module must use `https`. They are used only for that module's isolated libraries; shared libraries are always resolved against the repositories configured by the host.
-- Packages exported by a module are visible only to modules that declare a dependency on it. Two modules cannot export the same package.
-- A module whose start fails is rolled back (its context is removed from the mesh and disposed) and can be started again or unloaded.
+```java
+Context context = new SimpleContextBuilder()
+        .id("app")
+        .factory(key(Storage.class), binding -> binding
+                .factory(_ -> new FileStorage("data")))
+        .construct(key(ReportJob.class), binding -> binding
+                .implementation(ReportJob.class)
+                .prototype())
+        .build();
 
-## Example
+context.start();
+
+ReportJob job = context.get(ReportJob.class); // a new job each time, with the same Storage
+```
+
+`get` throws an exception if there is no such bean. `context.resolver().find(key)` returns an `Optional` instead. Binding the same key twice is an error, unless you use `override`.
+
+### Mesh
+
+A mesh connects contexts. Each context gets beans only from its own bindings and from the contexts that it sees, directly or through other contexts:
+
+```java
+DagContextMesh mesh = new DagContextMesh();
+
+Context core = new SimpleContextBuilder()
+        .id("core")
+        .constant(key(String.class, "app-name"), "Shop")
+        .build();
+
+Context orders = new SimpleContextBuilder()
+        .id("orders")
+        .build();
+
+mesh.register(MeshRegistration.builder(core).build());
+Context visible = mesh.register(MeshRegistration.builder(orders).sees("core").build());
+
+String name = visible.get(key(String.class, "app-name")); // Shop
+```
+
+The context's own beans come first. If several visible contexts have the same bean, the lookup fails and does not pick one silently.
+
+### Modules
+
+A module is a jar with a class marked `@Module`. This one exports its package, so other modules can use it:
+
+```java
+@Component
+@Module(id = "greeter", version = "1.2.0", exports = "com.example.greeter")
+public class Greeter {
+
+    public String greet(String name) {
+        return "Hello, " + name;
+    }
+
+}
+```
+
+Another module depends on it and gets its bean:
+
+```java
+@Component(init = InitializationStrategy.EAGER)
+@Module(
+        id = "welcome",
+        version = "1.0.0",
+        dependencies = @DependsOn(id = "greeter", version = ">=1.0.0 <2.0.0")
+)
+public class Welcome {
+
+    private final Greeter greeter;
+
+    @Inject
+    public Welcome(@Dependency(link = DependencyLink.OPTIONAL) Greeter greeter) {
+        this.greeter = greeter;
+    }
+
+    @OnLifecycleEvent(BeanLifecycleEventType.POST_CONSTRUCT)
+    public void onStart() {
+        System.out.println(greeter.greet("module"));
+    }
+
+}
+```
+
+For now, a bean from another module must be marked `OPTIONAL`, because the compiler does not see it in this module.
+
+The application loads both jars from the `modules` folder:
+
+```java
+DiagnosticSinkFactory diagnostics = new DiagnosticSinkFactory() {
+    @Override
+    public <D extends Diagnostic> DiagnosticSink<D> create() {
+        return DiagnosticSink.forwarding(System.out::println);
+    }
+};
+
+ModuleLoadEnvironment environment = SimpleModuleLoadEnvironment.builder()
+        .apiVersion(Semver.parse("1.0.0"))
+        .apiLoader(Main.class.getClassLoader())
+        .apiPackages(Set.of("me.bottdev.meshdi", "me.bottdev.kern"))
+        .exportRegistry(new SimpleModuleExportRegistry())
+        .diagnosticSinkFactory(diagnostics)
+        .build();
+
+try (var libraries = MavenResolverLibraryLoader.builder()
+        .localRepository(Path.of("libraries"))
+        .repository(new RepositoryDeclaration("maven-central", "https://repo.maven.apache.org/maven2/"))
+        .build()) {
+
+    ModuleManager manager = SimpleModuleManager.builder()
+            .environment(environment)
+            .libraryLoader(libraries)
+            .contextMesh(new DagContextMesh())
+            .dependencyResolver(new GraphStatefulVersionedDependencyResolver(new KahnSorter(new SimpleCycleDetector())))
+            .leakDetector(new AsyncModuleClassLoaderLeakDetector())
+            .build();
+
+    manager.resolve(new LocalModuleRepository(Path.of("modules")));
+    manager.prepareAll().join();
+    manager.loadAll();
+    manager.startAll(); // Hello, module
+
+    manager.stopAll();
+    manager.unloadAll().join();
+
+}
+```
+
+Problems are reported as diagnostics, and a module that fails to start is rolled back. A module can also download libraries with `@Library` and `@Repository`. Its repositories must use `https`.
+
+> Modules run with the full rights of the application. Load only modules that you trust.
+
+There is a complete application with two modules in `meshdi-example`:
 
 ```bash
-./gradlew runExample        # assembles build/example-run and runs the host there
-./gradlew assembleExample   # only assembles: host jar plus modules/
-./gradlew cleanExample      # deletes build/example-run, including downloaded libraries
+./gradlew runExample
 ```
 
-Pass `-Pmeshdi.example.dir=/some/path` to assemble the example somewhere else.
+## Building
 
-## Project Status
+```bash
+./gradlew build
+```
 
-MeshDI is currently in early development.
+To run only the tests, use `testAll`, `testUnit` or `testIntegration`. To see the other tasks:
+
+```bash
+./gradlew tasks --group meshdi
+```
 
 ## License
 
