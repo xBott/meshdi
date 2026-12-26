@@ -12,20 +12,26 @@ val rootEnvVars = DotEnvBuilder.dotEnv {
     addFileIfExists("$rootDir/.env")
 }
 
+fun credential(name: String): String? =
+    (rootEnvVars[name] ?: providers.environmentVariable(name).orNull)?.takeIf { it.isNotBlank() }
+
+val repoUsername = credential("REPO_USERNAME")
+val repoPassword = credential("REPO_PASSWORD")
+val signingKey = credential("SIGNING_KEY")
+val signingPassword = credential("SIGNING_PASSWORD")
+val nextVersion = "0.1.0-SNAPSHOT"
+
 allprojects {
 
-    group = "me.bottdev.meshdi"
-    version = "0.0.17-SNAPSHOT"
+    project.group = "me.bottdev.meshdi"
+    project.version = providers.gradleProperty("releaseVersion").getOrElse(nextVersion)
 
     repositories {
         mavenCentral()
         maven {
-            name = "reposliteNimbraSnapshots"
-            url = uri("https://reposlite.nimbra.net/snapshots")
-        }
-        maven {
             name = "reposliteNimbraReleases"
             url = uri("https://reposlite.nimbra.net/releases")
+            content { includeGroup("me.bottdev") }
         }
     }
 
@@ -43,10 +49,8 @@ val integrationTestPattern = "**/*IntegrationTest*"
 subprojects {
 
     apply(plugin = "java-library")
-    apply(plugin = "io.github.klahap.dotenv")
     apply(plugin = "maven-publish")
-
-    extra["envVars"] = rootEnvVars
+    apply(plugin = "signing")
 
     java {
         toolchain.languageVersion.set(JavaLanguageVersion.of(25))
@@ -112,6 +116,20 @@ subprojects {
             (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
         }
 
+        val hasCredentials = repoUsername != null && repoPassword != null
+        val checkCredentials = tasks.register("checkCredentials") {
+            doLast {
+                if (!hasCredentials) throw GradleException(
+                    "Publishing needs REPO_USERNAME and REPO_PASSWORD, set in .env or as environment variables"
+                )
+            }
+        }
+        tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(checkCredentials) }
+
+        if (childProjects.isNotEmpty()) {
+            tasks.withType<AbstractPublishToMaven>().configureEach { enabled = false }
+        }
+
         publishing {
             repositories {
                 maven {
@@ -123,8 +141,8 @@ subprojects {
                         uri("https://reposlite.nimbra.net/releases")
 
                     credentials {
-                        username = rootEnvVars["REPO_USERNAME"]
-                        password = rootEnvVars["REPO_PASSWORD"]
+                        username = repoUsername
+                        password = repoPassword
                     }
 
                     authentication {
@@ -150,6 +168,13 @@ subprojects {
                     }
 
                 }
+            }
+        }
+
+        if (signingKey != null && !version.toString().endsWith("-SNAPSHOT")) {
+            configure<SigningExtension> {
+                useInMemoryPgpKeys(signingKey, signingPassword)
+                sign(publishing.publications["maven"])
             }
         }
 
