@@ -7,9 +7,6 @@
 build/
 out/
 
-# Ignore Gradle Wrapper jar
-gradle/wrapper/gradle-wrapper.jar
-
 # Eclipse
 .classpath
 .project
