@@ -131,6 +131,7 @@ Options of `factory` and `construct`:
 | `dependencyResolver` | yes | Sorts modules by their dependencies |
 | `leakDetector` | yes | [Checks](guides/modules/leaks.md) that unloaded modules are freed |
 | `leakCheckTimeout` | no | How long an unload waits for this check. Default is 10 seconds |
+| `contextCustomizer` | no | Adds beans of the host to the context of every module. Since `0.2.0`. [Guide](guides/modules/api-packages.md#add-a-bean-to-every-module) |
 
 ## Library loader
 
@@ -179,7 +180,7 @@ Options of `factory` and `construct`:
 | `me.bottdev.meshdi.core.builders` | `SimpleContextBuilder` |
 | `me.bottdev.meshdi.core.bindings` | `FactoryBinding`, `ConstructorBinding` |
 | `me.bottdev.meshdi.core.mesh` | `DagContextMesh`, `MeshContextSelectionStrategies` |
-| `me.bottdev.meshdi.moduleit.api` | `ModuleManager`, `ModuleHandle`, `ModuleState`, `ModuleBatchResult`, `ModuleRepository` |
+| `me.bottdev.meshdi.moduleit.api` | `ModuleManager`, `ModuleHandle`, `ModuleState`, `ModuleBatchResult`, `ModuleRepository`, `ModuleContextCustomizer` |
 | `me.bottdev.meshdi.moduleit.api.annotations` | `Module`, `DependsOn`, `Library`, `Repository` |
 | `me.bottdev.meshdi.moduleit.api.library` | `LibraryScope`, `RepositoryDeclaration` |
 | `me.bottdev.meshdi.moduleit.core` | `SimpleModuleManager`, `SimpleModuleLoadEnvironment`, `SimpleModuleExportRegistry`, `AsyncModuleClassLoaderLeakDetector`, `VirtualModuleHandle` |

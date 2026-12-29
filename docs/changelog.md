@@ -8,6 +8,13 @@ description: What changed in each version of MeshDI.
 
 Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a minor version can contain breaking changes.
 
+## 0.2.0 (unreleased)
+
+### Added
+
+**meshdi-moduleit**
+- `ModuleContextCustomizer` lets the host add its own beans to the context of every module. Set it with `contextCustomizer` of `SimpleModuleManager`.
+
 ## 0.1.0 (2026-12-26)
 
 The first release. The changes are compared with `0.0.16-SNAPSHOT`.

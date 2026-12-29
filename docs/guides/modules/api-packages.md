@@ -92,6 +92,84 @@ public class Alarm {
 }
 ```
 
+## Add a bean to every module
+
+:::note
+
+Available since version `0.2.0`.
+
+:::
+
+A bean of a virtual module is one object that all modules share. If every module needs **its own** object, such as its configuration, add it with a context customizer.
+
+The class belongs to the API of the host:
+
+```java title="host-api/src/main/java/com/example/host/api/ModuleConfig.java"
+package com.example.host.api;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.Properties;
+
+public class ModuleConfig {
+
+    private final Properties values = new Properties();
+
+    public ModuleConfig(String moduleId, ClassLoader moduleLoader) {
+        try (InputStream in = moduleLoader.getResourceAsStream("config.properties")) {
+            if (in == null) throw new IllegalStateException("No config.properties in module " + moduleId);
+            values.load(in);
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+
+    public String get(String name) {
+        return values.getProperty(name);
+    }
+
+}
+```
+
+The host adds it to the context of every module:
+
+```java
+ModuleManager manager = SimpleModuleManager.builder()
+        // the other options
+        .contextCustomizer((module, context) -> context.factory(
+                key(ModuleConfig.class),
+                binding -> binding.factory(_ -> new ModuleConfig(module.descriptor().id(), module.classLoader()))
+        ))
+        .build();
+```
+
+A module uses it like any other bean from outside its project, and does not need a `@DependsOn`:
+
+```java
+@Component(init = InitializationStrategy.EAGER)
+public class Shop {
+
+    public Shop(@Dependency(link = DependencyLink.OPTIONAL) ModuleConfig config) {
+        System.out.println(config.get("name"));
+    }
+
+}
+```
+
+The customizer runs every time a module starts, before its context is built. `context` is the [builder](../bindings.md) that already contains the components of the module.
+
+- The beans belong to the module. They are destroyed when it stops, and created again when it starts.
+- If the module already has a bean with the same key, it does not start. Use `context.override` to replace that bean.
+- If the customizer throws, only this module fails. The diagnostic is `module_start_context_customization_failed`.
+- Virtual modules are not customized, because you build their context yourself.
+
+:::warning
+
+Do not collect these beans or the `module` handle in fields of the host. They stop the module from being [removed from memory](leaks.md).
+
+:::
+
 ## Where a class comes from
 
 When a module needs a class, these places are searched in order:
