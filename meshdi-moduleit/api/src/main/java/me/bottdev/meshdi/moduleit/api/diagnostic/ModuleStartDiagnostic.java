@@ -12,6 +12,7 @@ import java.util.Map;
 public sealed interface ModuleStartDiagnostic extends Diagnostic permits
         ModuleStartDiagnostic.IncorrectState,
         ModuleStartDiagnostic.BootstrapFailed,
+        ModuleStartDiagnostic.CustomizationFailed,
         ModuleStartDiagnostic.BuildFailed,
         ModuleStartDiagnostic.ContextNotStarted,
         ModuleStartDiagnostic.MeshRegistrationFailed,
@@ -76,6 +77,37 @@ public sealed interface ModuleStartDiagnostic extends Diagnostic permits
             return Map.of(
                     "module_id", id,
                     "cause", cause.getMessage()
+            );
+        }
+
+    }
+
+    /// The [me.bottdev.meshdi.moduleit.api.ModuleContextCustomizer] of the host has thrown an exception.
+    record CustomizationFailed(
+            @NonNull String id,
+            @NonNull Throwable cause
+    ) implements ModuleStartDiagnostic {
+
+        @Override
+        public DiagnosticSeverity severity() {
+            return DiagnosticSeverity.ERROR;
+        }
+
+        @Override
+        public String type() {
+            return "module_start_context_customization_failed";
+        }
+
+        @Override
+        public String message() {
+            return "Failed to customize context of module: " + id + ". Error: " + cause;
+        }
+
+        @Override
+        public Map<String, Object> details() {
+            return Map.of(
+                    "module_id", id,
+                    "cause", String.valueOf(cause.getMessage())
             );
         }
 

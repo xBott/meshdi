@@ -5,6 +5,7 @@ import lombok.NonNull;
 import me.bottdev.kern.commons.diagnostic.*;
 import me.bottdev.kern.commons.wrapper.DiagnosticResult;
 import me.bottdev.kern.dependency.DependencyDiagnostic;
+import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.kern.dependency.DependentContainer;
 import me.bottdev.kern.dependency.ResolutionResult;
 import me.bottdev.kern.dependency.containers.SimpleDependentContainer;
@@ -68,6 +69,7 @@ public class SimpleModuleManager implements ModuleManager {
     /// Guards `handles` and serialises lifecycle transitions.
     private final ReentrantLock lifecycleLock = new ReentrantLock();
     private final Duration leakCheckTimeout;
+    private final ModuleContextCustomizer contextCustomizer;
 
     private <T> T locked(Supplier<T> action) {
         lifecycleLock.lock();
@@ -87,7 +89,8 @@ public class SimpleModuleManager implements ModuleManager {
             @NonNull ModuleLibraryLoader libraryLoader,
             @NonNull ContextMesh contextMesh,
             @NonNull ModuleClassLoaderLeakDetector leakDetector,
-            Duration leakCheckTimeout
+            Duration leakCheckTimeout,
+            @Dependency(link = DependencyLink.OPTIONAL) ModuleContextCustomizer contextCustomizer
     ) {
         this.leakCheckTimeout = leakCheckTimeout != null ? leakCheckTimeout : DEFAULT_LEAK_CHECK_TIMEOUT;
         this.environment = environment;
@@ -95,9 +98,11 @@ public class SimpleModuleManager implements ModuleManager {
         this.libraryLoader = libraryLoader;
         this.contextMesh = contextMesh;
         this.leakDetector = leakDetector;
+        this.contextCustomizer = contextCustomizer != null ? contextCustomizer : (_, _) -> {};
     }
 
     ContextMesh contextMesh() { return contextMesh; }
+    ModuleContextCustomizer contextCustomizer() { return contextCustomizer; }
     StatefulVersionedDependencyResolver<String, ModuleCandidate> dependencyResolver() { return dependencyResolver; }
     void removeHandle(String id) {
         locked(() -> handles.remove(id));

@@ -13,6 +13,7 @@ import me.bottdev.meshdi.api.exceptions.mesh.MeshContextSelectionException;
 import me.bottdev.meshdi.api.exceptions.mesh.MeshRegisterException;
 import me.bottdev.meshdi.api.exceptions.mesh.MeshUnregisterExecuteException;
 import me.bottdev.meshdi.core.SimpleContextBootstrap;
+import me.bottdev.meshdi.core.builders.SimpleContextBuilder;
 import me.bottdev.meshdi.core.mesh.MeshContextSelectionStrategies;
 import me.bottdev.meshdi.moduleit.api.LeakDetectorResult;
 import me.bottdev.meshdi.moduleit.api.ModuleCandidate;
@@ -175,9 +176,19 @@ class SimpleModuleHandle implements InternalModuleHandle {
 
         try (ContextClassLoaderScope _ = ModuleHandleSupport.contextClassLoader(moduleLoader)) {
 
-            builtContext = SimpleContextBootstrap.bootstrap(moduleLoader)
-                    .id(moduleId)
-                    .build();
+            SimpleContextBuilder contextBuilder = SimpleContextBootstrap.bootstrap(moduleLoader);
+
+            try {
+                manager.contextCustomizer().customize(this, contextBuilder);
+
+            } catch (RuntimeException | LinkageError ex) {
+                sink.accept(new ModuleStartDiagnostic.CustomizationFailed(moduleId, ex));
+                this.state = ModuleState.START_FAILED;
+                return false;
+            }
+
+            // Set last, so the customizer cannot change it: the mesh finds modules by this id.
+            builtContext = contextBuilder.id(moduleId).build();
 
             List<String> sees = ModuleHandleSupport.visibleContextIds(descriptor(), manager.contextMesh());
             registeredContext = manager.contextMesh().register(new MeshRegistration(builtContext, sees));
