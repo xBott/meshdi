@@ -68,13 +68,13 @@ The id of the context and the id of the module must be the same.
 - `persistent(true)` means that `unloadAll` skips this module.
 - The context is not disposed when the module stops, unless you set `disposeOnStop(true)`. Dispose it yourself when the application ends.
 
-A module uses the bean in the same way as a bean of another module:
+A module uses the bean in the same way as a bean of another module, as `EXTERNAL`:
 
 ```java title="alarm/src/main/java/com/example/alarm/Alarm.java"
 package com.example.alarm;
 
 import com.example.host.api.Announcer;
-import me.bottdev.kern.dependency.DependencyLink;
+import me.bottdev.meshdi.api.BeanRelation;
 import me.bottdev.meshdi.api.InitializationStrategy;
 import me.bottdev.meshdi.api.annotations.Component;
 import me.bottdev.meshdi.api.annotations.Dependency;
@@ -85,7 +85,7 @@ import me.bottdev.meshdi.moduleit.api.annotations.Module;
 @Module(id = "alarm", version = "1.0.0", dependencies = @DependsOn(id = "host"))
 public class Alarm {
 
-    public Alarm(@Dependency(link = DependencyLink.OPTIONAL) Announcer announcer) {
+    public Alarm(@Dependency(relation = BeanRelation.EXTERNAL) Announcer announcer) {
         announcer.announce("Alarm is ready");
     }
 
@@ -144,13 +144,13 @@ ModuleManager manager = SimpleModuleManager.builder()
         .build();
 ```
 
-A module uses it like any other bean from outside its project, and does not need a `@DependsOn`:
+A module marks it as `PROVIDED`, because the host adds it to the context of the module. It does not need a `@DependsOn`:
 
 ```java
 @Component(init = InitializationStrategy.EAGER)
 public class Shop {
 
-    public Shop(@Dependency(link = DependencyLink.OPTIONAL) ModuleConfig config) {
+    public Shop(@Dependency(relation = BeanRelation.PROVIDED) ModuleConfig config) {
         System.out.println(config.get("name"));
     }
 
@@ -159,6 +159,7 @@ public class Shop {
 
 The customizer runs every time a module starts, before its context is built. `context` is the [builder](../bindings.md) that already contains the components of the module.
 
+- If the host does not add the bean, the module does not start, and the diagnostic names the bean. A bean of another module is never used instead.
 - The beans belong to the module. They are destroyed when it stops, and created again when it starts.
 - If the module already has a bean with the same key, it does not start. Use `context.override` to replace that bean.
 - If the customizer throws, only this module fails. The diagnostic is `module_start_context_customization_failed`.

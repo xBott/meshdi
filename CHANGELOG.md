@@ -4,7 +4,17 @@ Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a mino
 
 ## 0.2.0 (unreleased)
 
+### Changed
+
+**meshdi-api**
+- **Breaking:** `relation` of `@Dependency` replaces `link`, and its type is `BeanRelation`. Change `link = DependencyLink.OPTIONAL` to `relation = BeanRelation.OPTIONAL`, or better to `EXTERNAL` or `PROVIDED` if the bean must exist. `link` of `@DependsOn` stays.
+- **Breaking:** a class that is registered with `construct` or created with `autowire`, and was compiled with `link`, must be compiled again. Otherwise its optional dependencies are treated as required. Compiled `@Component` classes keep working.
+- `dependsOn` with a `DependencyLink` is deprecated. Use it with a `BeanRelation`.
+
 ### Added
+
+**meshdi-api**
+- `BeanRelation` says where a dependency comes from. `EXTERNAL` is a bean of another context or module and is checked when the context starts. `PROVIDED` is a bean that is added to the context by hand and is checked when the context is built. Neither can be `null`.
 
 **meshdi-moduleit**
 - `ModuleContextCustomizer` lets the host add its own beans to the context of every module. Set it with `contextCustomizer` of `SimpleModuleManager`.

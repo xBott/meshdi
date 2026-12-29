@@ -29,7 +29,7 @@ Configures a constructor parameter.
 | Option | Type | Default | Meaning |
 |---|---|---|---|
 | `qualifier` | `String` | none | Qualifier of the bean |
-| `link` | `DependencyLink` | `REQUIRED` | `REQUIRED`: the bean must exist. `OPTIONAL`: `null` if it does not |
+| `relation` | `BeanRelation` | `REQUIRED` | [Where the bean comes from](guides/components.md#where-a-dependency-comes-from): `REQUIRED`, `OPTIONAL`, `EXTERNAL` or `PROVIDED`. Since `0.2.0`, replaces `link` |
 | `order` | `DependOrder` | `AFTER` | Position of this component relative to the dependency when both are eager |
 
 ### `@OnLifecycleEvent`
@@ -104,7 +104,7 @@ Options of `factory` and `construct`:
 | `singleton()`, `prototype()` | Scope. Default is `singleton()` |
 | `eventHandler(type, handler)` | Runs on a lifecycle event |
 | `factory(factory)` | Only for `factory`. The code that creates the bean. Required |
-| `dependsOn(key, link, order)` | Only for `factory`. A bean that the factory uses |
+| `dependsOn(key, relation, order)` | Only for `factory`. A bean that the factory uses |
 | `implementation(type)` | Only for `construct`. The class to create. Default is the class of the key |
 
 ## Module environment
@@ -173,7 +173,7 @@ Options of `factory` and `construct`:
 
 | Package | Main classes |
 |---|---|
-| `me.bottdev.meshdi.api` | `Context`, `ScopeType`, `InitializationStrategy`, `BeanLifecycleEventType`, `MeshRegistration`, `MeshUnregisterCommand` |
+| `me.bottdev.meshdi.api` | `Context`, `BeanRelation`, `ScopeType`, `InitializationStrategy`, `BeanLifecycleEventType`, `MeshRegistration`, `MeshUnregisterCommand` |
 | `me.bottdev.meshdi.api.annotations` | `Component`, `Inject`, `Dependency`, `OnLifecycleEvent` |
 | `me.bottdev.meshdi.api.exceptions` | Exceptions of contexts and beans |
 | `me.bottdev.meshdi.core` | `SimpleContextBootstrap` |

@@ -57,7 +57,7 @@ orders ──sees──▶ billing ──sees──▶ core
 
 ## Depend on a bean of another context
 
-A context is checked when it is built, before it joins the mesh. A required dependency on a bean from another context therefore fails. Mark it as optional:
+A context is built before it joins the mesh, so a `REQUIRED` dependency on a bean from another context fails. Mark it as `EXTERNAL`:
 
 ```java
 public class OrderService {
@@ -65,7 +65,7 @@ public class OrderService {
     private final String appName;
 
     public OrderService(
-            @Dependency(qualifier = "app-name", link = DependencyLink.OPTIONAL) String appName
+            @Dependency(qualifier = "app-name", relation = BeanRelation.EXTERNAL) String appName
     ) {
         this.appName = appName;
     }
@@ -73,9 +73,17 @@ public class OrderService {
 }
 ```
 
-In a factory, use `dependsOn(key, DependencyLink.OPTIONAL)`.
+In a factory, use `dependsOn(key, BeanRelation.EXTERNAL)`.
 
-If the other context is missing, the value is `null`.
+`start()` checks these beans before it creates any eager bean. It throws a `ContextStartException` that lists every bean that:
+
+- no visible context has
+- several visible contexts have
+- the context has itself, because then it is not external
+
+If the bean can be missing, use `BeanRelation.OPTIONAL`. Then the value is `null`.
+
+`BeanRelation` is available since version `0.2.0`.
 
 ## Remove a context
 

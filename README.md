@@ -181,7 +181,7 @@ public class Welcome {
     private final Greeter greeter;
 
     @Inject
-    public Welcome(@Dependency(link = DependencyLink.OPTIONAL) Greeter greeter) {
+    public Welcome(@Dependency(relation = BeanRelation.EXTERNAL) Greeter greeter) {
         this.greeter = greeter;
     }
 
@@ -193,7 +193,7 @@ public class Welcome {
 }
 ```
 
-For now, a bean from another module must be marked `OPTIONAL`, because the compiler does not see it in this module.
+A bean from another module is marked `EXTERNAL`, because the compiler does not see it in this module. It is checked when the module starts. `BeanRelation` is available since version `0.2.0`. In `0.1.0`, use `@Dependency(link = DependencyLink.OPTIONAL)`.
 
 The application loads both jars from the `modules` folder:
 

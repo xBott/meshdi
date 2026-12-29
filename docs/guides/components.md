@@ -74,7 +74,7 @@ public class Notifier {
 
     private final MailClient mail;
 
-    public Notifier(@Dependency(link = DependencyLink.OPTIONAL) MailClient mail) {
+    public Notifier(@Dependency(relation = BeanRelation.OPTIONAL) MailClient mail) {
         this.mail = mail;
     }
 
@@ -85,7 +85,40 @@ public class Notifier {
 }
 ```
 
-The processor knows only the components of the project that it compiles. A bean from another project, from a manual binding or from another module must be marked `OPTIONAL` too, even if it always exists.
+## Where a dependency comes from
+
+:::note
+
+`relation` is available since version `0.2.0`. In `0.1.0`, use `@Dependency(link = DependencyLink.OPTIONAL)` for every bean that is not a component of the same project.
+
+:::
+
+The processor knows only the components of the project that it compiles. If a bean comes from somewhere else, say so with `relation`:
+
+| Relation | The bean is | If it is missing |
+|---|---|---|
+| `REQUIRED` (default) | a component of this project | The build fails |
+| `OPTIONAL` | anywhere, or nowhere | It is `null` |
+| `EXTERNAL` | in another context, such as [another module](modules/index.md#use-another-module) | The context does not start |
+| `PROVIDED` | in the same context, but [added by hand](bindings.md#combine-with-components) or [by the host](modules/api-packages.md#add-a-bean-to-every-module) | `build()` of the context fails |
+
+```java
+@Component
+public class OrderService {
+
+    public OrderService(
+            Database database,                                              // a component of this project
+            @Dependency(relation = BeanRelation.EXTERNAL) Greeter greeter,  // from another module
+            @Dependency(relation = BeanRelation.PROVIDED) ModuleConfig config // added by the host
+    ) {
+    }
+
+}
+```
+
+Only an `OPTIONAL` dependency can be `null`. The error for a missing `EXTERNAL` or `PROVIDED` bean lists all missing beans at once, also those that only lazy components need.
+
+A component of the same project cannot be `EXTERNAL` or `PROVIDED`. The build reports this as an error.
 
 ## Scopes
 

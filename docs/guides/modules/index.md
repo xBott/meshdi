@@ -103,8 +103,8 @@ java {
 package com.example.welcome;
 
 import com.example.greeter.Greeter;
-import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.meshdi.api.BeanLifecycleEventType;
+import me.bottdev.meshdi.api.BeanRelation;
 import me.bottdev.meshdi.api.InitializationStrategy;
 import me.bottdev.meshdi.api.annotations.Component;
 import me.bottdev.meshdi.api.annotations.Dependency;
@@ -122,7 +122,7 @@ public class Welcome {
 
     private final Greeter greeter;
 
-    public Welcome(@Dependency(link = DependencyLink.OPTIONAL) Greeter greeter) {
+    public Welcome(@Dependency(relation = BeanRelation.EXTERNAL) Greeter greeter) {
         this.greeter = greeter;
     }
 
@@ -142,10 +142,16 @@ public class Welcome {
 Three things matter here:
 
 - **`@DependsOn` declares the dependency between modules.** It lets `welcome` see the exported classes and the beans of `greeter`, and makes `greeter` start first. The version range uses the npm syntax and is `*` by default.
-- **The bean is marked `OPTIONAL`.** The compiler sees only the components of this project, so a required `Greeter` would be reported as missing. This is a limit of the current version. Because `@DependsOn` is required, `greeter` is never `null` here.
+- **The bean is marked `EXTERNAL`.** The compiler sees only the components of this project, so a `REQUIRED` `Greeter` would be reported as missing. An `EXTERNAL` bean is checked when the module starts. If no module that `welcome` depends on has it, `welcome` does not start, and the diagnostic names the bean. It is never `null`.
 - **The component is eager.** Nothing asks for `Welcome`, so without `EAGER` it would never be created.
 
-If the module can also work alone, use `@DependsOn(id = "greeter", link = DependencyLink.OPTIONAL)`. Then `greeter` can be missing, and the code must handle `null`.
+If the module can also work alone, use `@DependsOn(id = "greeter", link = DependencyLink.OPTIONAL)` and mark the bean as `BeanRelation.OPTIONAL`. Then `greeter` can be missing, and the code must handle `null`.
+
+:::note
+
+`BeanRelation` is available since version `0.2.0`. In `0.1.0`, use `@Dependency(link = DependencyLink.OPTIONAL)` for a bean of another module.
+
+:::
 
 ## What the jar contains
 

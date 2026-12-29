@@ -44,6 +44,8 @@ Unlike components, these beans are checked when `build()` runs, not when you com
 
 MeshDI cannot see inside a factory. `dependsOn` tells it which beans the factory requests, so that it can check them and create eager beans in the right order. Without it, a missing bean is found only when the factory runs.
 
+If the bean can be missing or comes from another context, add its [relation](components.md#where-a-dependency-comes-from), such as `dependsOn(key(Greeter.class), BeanRelation.EXTERNAL)`.
+
 A factory must not return `null`.
 
 ## Options
@@ -78,7 +80,7 @@ Context context = SimpleContextBootstrap.bootstrap(Main.class.getClassLoader())
 
 `Storage` and `FileStorage` are then the same object.
 
-A component that needs `Storage` must mark it as optional, because the processor does not see manual bindings:
+A component that needs `Storage` must mark it as `PROVIDED`, because the processor does not see manual bindings:
 
 ```java
 @Component
@@ -86,14 +88,14 @@ public class DocumentService {
 
     private final Storage storage;
 
-    public DocumentService(@Dependency(link = DependencyLink.OPTIONAL) Storage storage) {
-        this.storage = Objects.requireNonNull(storage, "Storage is not bound");
+    public DocumentService(@Dependency(relation = BeanRelation.PROVIDED) Storage storage) {
+        this.storage = storage;
     }
 
 }
 ```
 
-`requireNonNull` keeps the error clear if somebody removes the binding.
+If somebody removes the binding, `build()` fails and names the missing bean. `PROVIDED` is available since version `0.2.0`.
 
 ## Replace a binding
 

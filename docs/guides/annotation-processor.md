@@ -37,7 +37,7 @@ public final class UserServiceDefinition implements ComponentDefinition<UserServ
     @Override
     public BindingBuilder<UserService> create() {
         FactoryBinding.Builder<UserService> builder = FactoryBinding.builder(KeyUtils.key(UserService.class));
-        builder.dependsOn(KeyUtils.key(Database.class), DependencyLink.REQUIRED, DependOrder.AFTER);
+        builder.dependsOn(KeyUtils.key(Database.class), BeanRelation.REQUIRED, DependOrder.AFTER);
         builder.factory(resolver -> {
             Database dependency0 = resolver.get(KeyUtils.key(Database.class));
             return new UserService(dependency0);
@@ -58,6 +58,7 @@ The names of all definitions are written to `META-INF/services/me.bottdev.meshdi
 The build fails if:
 
 - a required dependency is missing, or components depend on each other in a circle
+- an `EXTERNAL` or `PROVIDED` dependency is a component of the same project
 - a component has several constructors and not exactly one of them has `@Inject`
 - a lifecycle method is private or static, has parameters, or does not return `void`
 - `@Component` is on something that is not a class
@@ -68,7 +69,7 @@ The build fails if:
 
 ## What is not checked
 
-- **Beans from outside the project.** The processor sees only components of the project that it compiles. Mark every other bean as [optional](components.md#optional-dependencies).
+- **Beans from outside the project.** The processor sees only components of the project that it compiles. Mark every other bean with its [relation](components.md#where-a-dependency-comes-from). `PROVIDED` beans are checked when the context is built, and `EXTERNAL` beans when it starts.
 - **Manual bindings.** They are checked when `build()` runs.
 - **The version of a module.** An invalid one, such as `version = "1.x"`, compiles, and the jar is rejected when the application resolves it. Use a full version, such as `1.0.0`.
 - **Nested classes.** A component inside another class compiles, but the context cannot find it. Use top-level classes.

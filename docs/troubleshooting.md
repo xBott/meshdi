@@ -15,21 +15,27 @@ No component of **this project** has the key `B`. Check these causes:
 - `B` has no `@Component`.
 - `B` is an interface. Components are registered [under their own class](guides/components.md#inject-an-interface) only.
 - `B` has a qualifier, and the parameter does not, or the other way round.
-- `B` comes from another project, another module or a manual binding. See [the next section](#a-bean-from-another-module-must-be-optional).
+- `B` comes from another project, another module or a manual binding. See [the next section](#a-bean-from-outside-the-project).
 
-### A bean from another module must be `OPTIONAL` {#a-bean-from-another-module-must-be-optional}
+### A bean from outside the project
 
-The processor sees only the components of the project that it compiles, so it reports every other bean as missing. For now, mark such a bean as optional:
+The processor sees only the components of the project that it compiles, so it reports every other bean as missing. Say [where the bean comes from](guides/components.md#where-a-dependency-comes-from):
 
 ```java
-public Welcome(@Dependency(link = DependencyLink.OPTIONAL) Greeter greeter) {
-    this.greeter = Objects.requireNonNull(greeter, "Module greeter is missing");
+public Welcome(
+        @Dependency(relation = BeanRelation.EXTERNAL) Greeter greeter,   // from another module or context
+        @Dependency(relation = BeanRelation.PROVIDED) ModuleConfig config // from a manual binding or the host
+) {
 }
 ```
 
-This changes only the check of the bean. Keep the dependency between the modules required, with `@DependsOn(id = "greeter")`. Then `welcome` does not start without `greeter`, and the bean is there.
+A bean of another module also needs `@DependsOn` on that module.
 
-The same is true for beans of [other contexts](guides/mesh.md#depend-on-a-bean-of-another-context) and [manual bindings](guides/bindings.md#combine-with-components).
+`BeanRelation` is available since version `0.2.0`. In `0.1.0`, use `@Dependency(link = DependencyLink.OPTIONAL)`.
+
+### 'A' requires 'B' as EXTERNAL, but it is a component of this project
+
+The same message exists for `PROVIDED`. `B` is a component of the project that you compile, so remove `relation` or use `REQUIRED`.
 
 ### Circular dependency
 
@@ -61,6 +67,18 @@ Java took `java.lang.Module`. Import `me.bottdev.meshdi.moduleit.api.annotations
 - If some are missing in a fat jar, [merge the service files](guides/annotation-processor.md#several-projects-and-fat-jars).
 - If the bean belongs to another context of a mesh, use the context that [`mesh.register` returned](guides/mesh.md#connect-two-contexts), not the original one.
 - If the context is disposed, all beans are gone.
+
+### External dependencies of context "..." cannot be used
+
+The context or module has `EXTERNAL` dependencies that it cannot get. The message lists each one with the reason:
+
+- `no visible context has`: the other module is not in `@DependsOn`, or its class is not a component.
+- `is bound in this context`: the bean is not external. Use `PROVIDED` for a manual binding.
+- `several visible contexts have`: see [below](#key--is-bound-by-several-visible-contexts).
+
+### Provided dependencies are not bound in context "..."
+
+The context or module has `PROVIDED` dependencies that nobody added. Add them with a [manual binding](guides/bindings.md#combine-with-components) or, for modules, with a [context customizer](guides/modules/api-packages.md#add-a-bean-to-every-module). If the bean belongs to another module, use `EXTERNAL`.
 
 ### Failed to load bean definitions
 
