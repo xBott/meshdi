@@ -103,10 +103,15 @@ public final class ModuleFixtures {
 
     /// @return environment with api version `1.0.0` that forwards every diagnostic into `diagnostics`.
     public static ModuleLoadEnvironment environment(List<Diagnostic> diagnostics) {
+        return environment(diagnostics, Set.of());
+    }
+
+    /// @return the same environment as [#environment(List)], whose modules can use the given packages of the host.
+    public static ModuleLoadEnvironment environment(List<Diagnostic> diagnostics, Set<String> apiPackages) {
         return SimpleModuleLoadEnvironment.builder()
                 .apiVersion(API_VERSION)
                 .apiLoader(ModuleFixtures.class.getClassLoader())
-                .apiPackages(Set.of())
+                .apiPackages(apiPackages)
                 .exportRegistry(new SimpleModuleExportRegistry())
                 .diagnosticSinkFactory(new DiagnosticSinkFactory() {
                     @Override
