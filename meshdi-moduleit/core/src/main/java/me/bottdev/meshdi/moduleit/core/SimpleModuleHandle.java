@@ -170,7 +170,6 @@ class SimpleModuleHandle implements InternalModuleHandle {
 
         this.state = ModuleState.STARTING;
 
-        // What has to be undone if a later step fails.
         Context builtContext = null;
         Context registeredContext = null;
 
@@ -187,7 +186,6 @@ class SimpleModuleHandle implements InternalModuleHandle {
                 return false;
             }
 
-            // Set last, so the customizer cannot change it: the mesh finds modules by this id.
             builtContext = contextBuilder.id(moduleId).build();
 
             List<String> sees = ModuleHandleSupport.visibleContextIds(descriptor(), manager.contextMesh());
@@ -214,7 +212,6 @@ class SimpleModuleHandle implements InternalModuleHandle {
             sink.accept(new ModuleStartDiagnostic.MeshRegistrationFailed(moduleId, ex));
 
         } catch (RuntimeException | LinkageError ex) {
-            // Module code runs here (definitions, eager beans), so anything can come out of it.
             if (builtContext == null) {
                 sink.accept(new ModuleStartDiagnostic.BootstrapFailed(moduleId, ex));
             } else {
