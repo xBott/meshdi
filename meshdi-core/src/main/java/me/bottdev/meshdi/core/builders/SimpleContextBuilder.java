@@ -4,6 +4,7 @@ import lombok.NonNull;
 import me.bottdev.kern.commons.key.TypedKey;
 import me.bottdev.kern.commons.registry.Registry;
 import me.bottdev.kern.commons.registry.types.SimpleRegistry;
+import me.bottdev.kern.dependency.DependencyRequest;
 import me.bottdev.kern.dependency.DependencyResolver;
 import me.bottdev.kern.dependency.simple.graph.GraphDependencyResolver;
 import me.bottdev.kern.struct.algorithms.cycle.SimpleCycleDetector;
@@ -25,6 +26,7 @@ import me.bottdev.meshdi.core.resolvers.SimpleBeanResolver;
 import me.bottdev.meshdi.core.scopes.PrototypeScope;
 import me.bottdev.meshdi.core.scopes.SingletonScope;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -125,6 +127,31 @@ public class SimpleContextBuilder implements ContextBuilder {
         return this;
     }
 
+    /// Checks that every [BeanRelation#PROVIDED] dependency is bound in this context.
+    ///
+    /// Runs before the graph is resolved, so the message can say that the bean had to be added by hand.
+    private static void requireProvidedDependencies(
+            String id,
+            Map<TypedKey<?>, Binding<?>> bindings
+    ) throws ContextBuildException {
+
+        List<String> missing = new ArrayList<>();
+
+        for (Binding<?> binding : bindings.values()) {
+            for (DependencyRequest<TypedKey<?>> request : binding.getDependencies()) {
+                if (!(request instanceof BeanDependency dependency)) continue;
+                if (dependency.relation() != BeanRelation.PROVIDED) continue;
+                if (bindings.containsKey(dependency.key())) continue;
+                missing.add(binding.getKey() + " requires " + dependency.key());
+            }
+        }
+
+        if (missing.isEmpty()) return;
+
+        throw new ContextBuildException("Provided dependencies are not bound in context \"" + id + "\":\n - "
+                + String.join("\n - ", missing));
+    }
+
     public SimpleContext build(
             Function<BindingContainer, BeanResolver> resolverFactory
     ) throws ContextBuildException {
@@ -141,6 +168,8 @@ public class SimpleContextBuilder implements ContextBuilder {
                 Binding<?> binding = bindingBuilder.build();
                 bindings.put(key, binding);
             }
+
+            requireProvidedDependencies(id, bindings);
 
             // Validates the graph (missing, duplicate, circular) and yields the topological order.
             List<Binding<?>> ordered = dependencyResolver
@@ -162,6 +191,9 @@ public class SimpleContextBuilder implements ContextBuilder {
 
         } catch (BindingBuildException ex) {
             throw new ContextBuildException("Failed to create binding.", ex);
+
+        } catch (ContextBuildException ex) {
+            throw ex;
 
         } catch (Exception ex) {
             throw new ContextBuildException("Failed to build a context.", ex);

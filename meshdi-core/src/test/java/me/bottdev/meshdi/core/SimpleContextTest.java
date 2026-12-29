@@ -1,8 +1,8 @@
 package me.bottdev.meshdi.core;
 
 import me.bottdev.kern.commons.Disposable;
-import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.meshdi.api.BeanLifecycleEventType;
+import me.bottdev.meshdi.api.BeanRelation;
 import me.bottdev.meshdi.api.Context;
 import me.bottdev.meshdi.api.ContextBuilder;
 import me.bottdev.meshdi.api.annotations.Dependency;
@@ -27,15 +27,11 @@ class SimpleContextTest {
 
     static class Repository {}
 
-    static class Service {
-        final Repository repository;
-        Service(Repository repository) { this.repository = repository; }
-    }
-
-    static class Lenient {
-        final Repository repository;
-        Lenient(@Dependency(link = DependencyLink.OPTIONAL) Repository repository) { this.repository = repository; }
-    }
+    record Lenient(Repository repository) {
+            Lenient(@Dependency(relation = BeanRelation.OPTIONAL) Repository repository) {
+                this.repository = repository;
+            }
+        }
 
     @Nested
     class Resolution {

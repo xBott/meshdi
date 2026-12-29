@@ -242,7 +242,7 @@ public class ModuleContextCustomizerIntegrationTest {
                 .withSource(id + ".Consumer", """
                         package %1$s;
 
-                        import me.bottdev.kern.dependency.DependencyLink;
+                        import me.bottdev.meshdi.api.BeanRelation;
                         import me.bottdev.meshdi.api.InitializationStrategy;
                         import me.bottdev.meshdi.api.annotations.Component;
                         import me.bottdev.meshdi.api.annotations.Dependency;
@@ -256,7 +256,7 @@ public class ModuleContextCustomizerIntegrationTest {
 
                             public final ModuleConfig config;
 
-                            public Consumer(@Dependency(link = DependencyLink.OPTIONAL) ModuleConfig config) {
+                            public Consumer(@Dependency(relation = BeanRelation.PROVIDED) ModuleConfig config) {
                                 this.config = config;
                             }
 

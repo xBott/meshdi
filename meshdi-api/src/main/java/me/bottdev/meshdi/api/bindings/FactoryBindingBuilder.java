@@ -7,6 +7,7 @@ import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.meshdi.api.BeanFactory;
 import me.bottdev.meshdi.api.BeanLifecycleEventHandler;
 import me.bottdev.meshdi.api.BeanLifecycleEventType;
+import me.bottdev.meshdi.api.BeanRelation;
 import me.bottdev.meshdi.api.BindingBuilder;
 import me.bottdev.meshdi.api.InitializationStrategy;
 import me.bottdev.meshdi.api.ScopeType;
@@ -49,25 +50,55 @@ public interface FactoryBindingBuilder<T> extends BindingBuilder<T> {
     /// Adds a dependency requirement for this binding.
     ///
     /// @param dependencyKey the typed key of the dependency
-    /// @param link the dependency link requirement (e.g., REQUIRED, OPTIONAL)
+    /// @param relation where the dependency comes from and whether it can be missing
     /// @param order the initialization order relative to the dependency (e.g., AFTER, BEFORE)
     /// @return this builder instance
     FactoryBindingBuilder<T> dependsOn(
             @NonNull TypedKey<?> dependencyKey,
-            @NonNull DependencyLink link,
+            @NonNull BeanRelation relation,
             @NonNull DependOrder order
     );
 
     /// Adds a dependency requirement for this binding with a default order of `AFTER`.
     ///
     /// @param dependencyKey the typed key of the dependency
+    /// @param relation where the dependency comes from and whether it can be missing
+    /// @return this builder instance
+    default FactoryBindingBuilder<T> dependsOn(
+            @NonNull TypedKey<?> dependencyKey,
+            @NonNull BeanRelation relation
+    ) {
+        return dependsOn(dependencyKey, relation, DependOrder.AFTER);
+    }
+
+    /// Adds a dependency requirement for this binding.
+    ///
+    /// @param dependencyKey the typed key of the dependency
+    /// @param link the dependency link requirement (e.g., REQUIRED, OPTIONAL)
+    /// @param order the initialization order relative to the dependency (e.g., AFTER, BEFORE)
+    /// @return this builder instance
+    /// @deprecated use [#dependsOn(TypedKey, BeanRelation, DependOrder)]
+    @Deprecated(since = "0.2.0")
+    default FactoryBindingBuilder<T> dependsOn(
+            @NonNull TypedKey<?> dependencyKey,
+            @NonNull DependencyLink link,
+            @NonNull DependOrder order
+    ) {
+        return dependsOn(dependencyKey, BeanRelation.of(link), order);
+    }
+
+    /// Adds a dependency requirement for this binding with a default order of `AFTER`.
+    ///
+    /// @param dependencyKey the typed key of the dependency
     /// @param link the dependency link requirement
     /// @return this builder instance
+    /// @deprecated use [#dependsOn(TypedKey, BeanRelation)]
+    @Deprecated(since = "0.2.0")
     default FactoryBindingBuilder<T> dependsOn(
             @NonNull TypedKey<?> dependencyKey,
             @NonNull DependencyLink link
     ) {
-        return dependsOn(dependencyKey, link, DependOrder.AFTER);
+        return dependsOn(dependencyKey, BeanRelation.of(link), DependOrder.AFTER);
     }
 
     /// Adds a required dependency for this binding with a default order of `AFTER`.
@@ -75,7 +106,7 @@ public interface FactoryBindingBuilder<T> extends BindingBuilder<T> {
     /// @param dependencyKey the typed key of the dependency
     /// @return this builder instance
     default FactoryBindingBuilder<T> dependsOn(@NonNull TypedKey<?> dependencyKey) {
-        return dependsOn(dependencyKey, DependencyLink.REQUIRED, DependOrder.AFTER);
+        return dependsOn(dependencyKey, BeanRelation.REQUIRED, DependOrder.AFTER);
     }
 
     /// Specifies the custom factory used to instantiate the bean.

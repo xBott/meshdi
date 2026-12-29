@@ -5,7 +5,6 @@ import lombok.Getter;
 import lombok.Singular;
 import me.bottdev.kern.dependency.DependencyAware;
 import me.bottdev.kern.dependency.DependencyRequest;
-import me.bottdev.kern.dependency.simple.SimpleDependencyRequest;
 import me.bottdev.kern.meta.core.models.executable.MethodModel;
 import me.bottdev.kern.meta.core.models.type.ClassModel;
 import me.bottdev.meshdi.api.BeanLifecycleEventType;
@@ -24,7 +23,7 @@ class ComponentRepresentation implements DependencyAware<String> {
     private final String qualifier;
     private final InitializationStrategy initializationStrategy;
     private final ScopeType scopeType;
-    private final List<DependencyRequest<String>> dependencies;
+    private final List<ComponentDependency> componentDependencies;
     private final Map<BeanLifecycleEventType, List<MethodModel>> eventMethods;
 
     @Builder
@@ -34,7 +33,7 @@ class ComponentRepresentation implements DependencyAware<String> {
             String qualifier,
             InitializationStrategy initializationStrategy,
             ScopeType scopeType,
-            @Singular List<SimpleDependencyRequest<String>> dependencies,
+            @Singular List<ComponentDependency> componentDependencies,
             Map<BeanLifecycleEventType, List<MethodModel>> eventMethods
     ) {
         this.model = model;
@@ -42,7 +41,7 @@ class ComponentRepresentation implements DependencyAware<String> {
         this.qualifier = qualifier;
         this.initializationStrategy = initializationStrategy;
         this.scopeType = scopeType;
-        this.dependencies = Collections.unmodifiableList(dependencies);
+        this.componentDependencies = Collections.unmodifiableList(componentDependencies);
         this.eventMethods = Map.copyOf(eventMethods);
     }
 
@@ -57,6 +56,11 @@ class ComponentRepresentation implements DependencyAware<String> {
     public boolean hasEventMethods(BeanLifecycleEventType type) {
         if (!eventMethods.containsKey(type)) return false;
         return !eventMethods.get(type).isEmpty();
+    }
+
+    @Override
+    public List<DependencyRequest<String>> getDependencies() {
+        return Collections.unmodifiableList(componentDependencies);
     }
 
     @Override

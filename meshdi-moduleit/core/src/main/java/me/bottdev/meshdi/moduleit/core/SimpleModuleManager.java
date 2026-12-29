@@ -5,12 +5,12 @@ import lombok.NonNull;
 import me.bottdev.kern.commons.diagnostic.*;
 import me.bottdev.kern.commons.wrapper.DiagnosticResult;
 import me.bottdev.kern.dependency.DependencyDiagnostic;
-import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.kern.dependency.DependentContainer;
 import me.bottdev.kern.dependency.ResolutionResult;
 import me.bottdev.kern.dependency.containers.SimpleDependentContainer;
 import me.bottdev.kern.dependency.versioned.StatefulVersionedDependencyResolver;
 import me.bottdev.kern.dependency.versioned.VersionedDependencyRequest;
+import me.bottdev.meshdi.api.BeanRelation;
 import me.bottdev.meshdi.api.ContextMesh;
 import me.bottdev.meshdi.api.annotations.Dependency;
 import me.bottdev.meshdi.moduleit.api.*;
@@ -90,7 +90,7 @@ public class SimpleModuleManager implements ModuleManager {
             @NonNull ContextMesh contextMesh,
             @NonNull ModuleClassLoaderLeakDetector leakDetector,
             Duration leakCheckTimeout,
-            @Dependency(link = DependencyLink.OPTIONAL) ModuleContextCustomizer contextCustomizer
+            @Dependency(relation = BeanRelation.OPTIONAL) ModuleContextCustomizer contextCustomizer
     ) {
         this.leakCheckTimeout = leakCheckTimeout != null ? leakCheckTimeout : DEFAULT_LEAK_CHECK_TIMEOUT;
         this.environment = environment;

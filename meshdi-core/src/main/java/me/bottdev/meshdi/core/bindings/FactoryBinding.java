@@ -7,7 +7,6 @@ import me.bottdev.kern.commons.key.TypedKey;
 import me.bottdev.kern.dependency.DependOrder;
 import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.kern.dependency.DependencyRequest;
-import me.bottdev.kern.dependency.simple.SimpleDependencyRequest;
 import me.bottdev.meshdi.api.*;
 import me.bottdev.meshdi.api.bindings.FactoryBindingBuilder;
 import me.bottdev.meshdi.api.exceptions.BeanCreationException;
@@ -71,11 +70,26 @@ public class FactoryBinding<T> implements Binding<T> {
 
         public Builder<T> dependsOn(
                 @NonNull TypedKey<?> dependencyKey,
+                @NonNull BeanRelation relation,
+                @NonNull DependOrder order
+        ) {
+            dependencies.add(new BeanDependency(dependencyKey, relation, order));
+            return this;
+        }
+
+        /// Adds a dependency requirement for this binding.
+        ///
+        /// Component definitions compiled with MeshDI 0.1.0 call exactly this method, so it must keep its signature.
+        ///
+        /// @deprecated use [#dependsOn(TypedKey, BeanRelation, DependOrder)]
+        @Override
+        @Deprecated(since = "0.2.0")
+        public Builder<T> dependsOn(
+                @NonNull TypedKey<?> dependencyKey,
                 @NonNull DependencyLink link,
                 @NonNull DependOrder order
         ) {
-            dependencies.add(new SimpleDependencyRequest<>(dependencyKey, link, order));
-            return this;
+            return dependsOn(dependencyKey, BeanRelation.of(link), order);
         }
 
         public FactoryBinding<T> build() throws BindingBuildException {

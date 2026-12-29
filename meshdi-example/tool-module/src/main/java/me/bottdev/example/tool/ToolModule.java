@@ -1,7 +1,7 @@
 package me.bottdev.example.tool;
 
-import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.meshdi.api.BeanLifecycleEventType;
+import me.bottdev.meshdi.api.BeanRelation;
 import me.bottdev.meshdi.api.InitializationStrategy;
 import me.bottdev.meshdi.api.annotations.Component;
 import me.bottdev.meshdi.api.annotations.Dependency;
@@ -37,7 +37,7 @@ public class ToolModule {
     private final OkHttpClient client;
 
     public ToolModule(
-            @Dependency(link = DependencyLink.OPTIONAL) RootModule rootModule
+            @Dependency(relation = BeanRelation.EXTERNAL) RootModule rootModule
     ) {
         this.rootModule = rootModule;
         this.client = new OkHttpClient();

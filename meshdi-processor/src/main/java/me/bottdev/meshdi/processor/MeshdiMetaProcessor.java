@@ -6,7 +6,6 @@ import me.bottdev.kern.commons.key.KeyUtils;
 import me.bottdev.kern.commons.wrapper.DiagnosticResult;
 import me.bottdev.kern.dependency.*;
 import me.bottdev.kern.dependency.containers.SimpleDependentContainer;
-import me.bottdev.kern.dependency.simple.SimpleDependencyRequest;
 import me.bottdev.kern.dependency.simple.graph.GraphDependencyResolver;
 import me.bottdev.kern.meta.apt.AbstractMetaProcessor;
 import me.bottdev.kern.meta.core.FileWriter;
@@ -37,6 +36,11 @@ import static me.bottdev.kern.meta.core.diagnostic.DiagnosticRuleResult.ok;
 public class MeshdiMetaProcessor extends AbstractMetaProcessor {
 
     private static final DependencyResolver dependencyResolver = new GraphDependencyResolver(new KahnSorter(new SimpleCycleDetector()));
+
+    private static final String MISSING_DEPENDENCY_HINT =
+            "If the bean is not a component of this project, mark it with @Dependency(relation = ...): "
+                    + "BeanRelation.EXTERNAL for a bean of another module, "
+                    + "BeanRelation.PROVIDED for a bean that is added to the context by hand.";
 
     private final Set<String> discoveredComponents = new HashSet<>();
     private final Map<String, ComponentRepresentation> representations = new HashMap<>();
@@ -104,7 +108,7 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
                 .map(data -> {
 
                     ConstructorModel constructor = data.getCorrectConstructor();
-                    List<SimpleDependencyRequest<String>> dependencies = constructor.parameters().stream()
+                    List<ComponentDependency> dependencies = constructor.parameters().stream()
                             .map(parameterModel -> {
 
                                 String typeName = parameterModel.type().qualifiedName();
@@ -113,20 +117,20 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
                                 if (dependencyOptional.isPresent()) {
                                     Dependency dependency = dependencyOptional.get();
                                     String qualifier = dependency.qualifier();
-                                    DependencyLink link = dependency.link();
+                                    BeanRelation relation = dependency.relation();
                                     DependOrder order = dependency.order();
                                     String dependencyKey = qualifier.isBlank() ? typeName : typeName + "@" + qualifier;
 
-                                    return new SimpleDependencyRequest<>(
+                                    return new ComponentDependency(
                                             dependencyKey,
-                                            link,
+                                            relation,
                                             order
                                     );
 
                                 } else {
-                                    return new SimpleDependencyRequest<>(
+                                    return new ComponentDependency(
                                             typeName,
-                                            DependencyLink.REQUIRED,
+                                            BeanRelation.REQUIRED,
                                             DependOrder.AFTER
                                     );
                                 }
@@ -151,6 +155,11 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
         builder.afterAll()
                 .map(() -> {
 
+                    List<String> misplaced = findMisplacedDependencies();
+                    if (!misplaced.isEmpty()) {
+                        return DependencyResolutionResult.error(new IllegalStateException(String.join("\n", misplaced)));
+                    }
+
                     SimpleDependentContainer.Builder<String, ComponentRepresentation> containerBuilder =
                             SimpleDependentContainer.builder();
                     representations.forEach((_, representation) -> containerBuilder.add(representation));
@@ -165,7 +174,10 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
                         return DependencyResolutionResult.ok(result.ordered());
 
                     } catch (Exception ex) {
-                        return DependencyResolutionResult.error(ex);
+                        if (!hasMissingRequiredDependency()) return DependencyResolutionResult.error(ex);
+                        return DependencyResolutionResult.error(
+                                new IllegalStateException(ex.getMessage() + "\n" + MISSING_DEPENDENCY_HINT, ex)
+                        );
 
                     }
 
@@ -187,6 +199,26 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
                     generateServiceFile(ordered);
                 });
 
+    }
+
+    /// Finds dependencies that are marked as coming from outside, but are components of this project.
+    private List<String> findMisplacedDependencies() {
+        return representations.values().stream()
+                .flatMap(representation -> representation.getComponentDependencies().stream()
+                        .filter(ComponentDependency::isFromOutside)
+                        .filter(dependency -> representations.containsKey(dependency.key()))
+                        .map(dependency -> representation.dependencyKey() + " requires " + dependency.key()
+                                + " as " + dependency.relation() + ", but it is a component of this project."
+                                + " Use BeanRelation.REQUIRED."))
+                .sorted()
+                .toList();
+    }
+
+    private boolean hasMissingRequiredDependency() {
+        return representations.values().stream()
+                .flatMap(representation -> representation.getComponentDependencies().stream())
+                .filter(dependency -> dependency.relation() == BeanRelation.REQUIRED)
+                .anyMatch(dependency -> !representations.containsKey(dependency.key()));
     }
 
     private static Map<BeanLifecycleEventType, List<MethodModel>> getEventMethods(ClassModel model) {
@@ -228,7 +260,7 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
             ClassName componentClassName
     ) {
 
-        List<DependencyRequest<String>> dependencies = representation.getDependencies();
+        List<ComponentDependency> dependencies = representation.getComponentDependencies();
 
         ParameterizedTypeName returnType = ParameterizedTypeName.get(
                 ClassName.get(BindingBuilder.class),
@@ -272,8 +304,8 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
                         KeyUtils.class,
                         dependencyClassName,
                         qualifier.get(),
-                        DependencyLink.class,
-                        dependency.link(),
+                        BeanRelation.class,
+                        dependency.relation(),
                         DependOrder.class,
                         dependency.order()
                 );
@@ -282,8 +314,8 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
                         "builder.dependsOn($T.key($T.class), $T.$L, $T.$L)",
                         KeyUtils.class,
                         dependencyClassName,
-                        DependencyLink.class,
-                        dependency.link(),
+                        BeanRelation.class,
+                        dependency.relation(),
                         DependOrder.class,
                         dependency.order()
                 );
@@ -294,11 +326,11 @@ public class MeshdiMetaProcessor extends AbstractMetaProcessor {
         builder.beginControlFlow("builder.factory(resolver ->");
 
         for (int i = 0; i < dependencies.size(); i++) {
-            DependencyRequest<String> dependency = dependencies.get(i);
+            ComponentDependency dependency = dependencies.get(i);
             ClassName dependencyClassName = ClassName.bestGuess(getDependencyTypeName(dependency));
             Optional<String> qualifier = getDependencyQualifier(dependency);
 
-            String resolve = dependency.link() == DependencyLink.OPTIONAL
+            String resolve = dependency.relation() == BeanRelation.OPTIONAL
                     ? "resolver.find(%s).orElse(null)"
                     : "resolver.get(%s)";
 
