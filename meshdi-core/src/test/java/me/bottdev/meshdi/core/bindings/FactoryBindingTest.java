@@ -3,8 +3,8 @@ package me.bottdev.meshdi.core.bindings;
 import me.bottdev.kern.commons.key.SimpleTypedKey;
 import me.bottdev.kern.commons.key.TypedKey;
 import me.bottdev.kern.dependency.DependOrder;
-import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.kern.dependency.DependencyRequest;
+import me.bottdev.meshdi.api.BeanRelation;
 import me.bottdev.meshdi.api.BeanFactory;
 import me.bottdev.meshdi.api.BeanLifecycleEventHandler;
 import me.bottdev.meshdi.api.BeanLifecycleEventType;
@@ -68,7 +68,7 @@ class FactoryBindingTest {
                 .factory(mockFactory)
                 .eager()
                 .prototype()
-                .dependsOn(depKey, DependencyLink.REQUIRED, DependOrder.AFTER)
+                .dependsOn(depKey, BeanRelation.REQUIRED, DependOrder.AFTER)
                 .build();
 
         assertThat(binding.getInitializationStrategy()).isEqualTo(InitializationStrategy.EAGER);

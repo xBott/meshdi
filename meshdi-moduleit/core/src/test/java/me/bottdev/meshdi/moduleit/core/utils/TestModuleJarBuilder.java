@@ -4,6 +4,7 @@ import com.google.testing.compile.JavaFileObjects;
 
 import javax.annotation.processing.Processor;
 import javax.tools.*;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,6 +20,7 @@ public class TestModuleJarBuilder {
 
     private final List<JavaFileObject> sources = new ArrayList<>();
     private final List<Processor> processors;
+    private final List<Path> classpath = new ArrayList<>();
 
     private TestModuleJarBuilder(List<Processor> processors) {
         this.processors = processors;
@@ -33,15 +35,27 @@ public class TestModuleJarBuilder {
         return this;
     }
 
+    /// Lets the sources use the classes of another module jar.
+    public TestModuleJarBuilder withClasspath(Path jar) {
+        classpath.add(jar);
+        return this;
+    }
+
     public Path buildTo(Path targetDir, String jarFileName) throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         InMemoryFileManager fileManager = new InMemoryFileManager(
             compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)
         );
 
+        List<String> options = new ArrayList<>(List.of("-Xlint:none"));
+        if (!classpath.isEmpty()) {
+            String jars = classpath.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator));
+            options.addAll(List.of("-classpath", System.getProperty("java.class.path") + File.pathSeparator + jars));
+        }
+
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         JavaCompiler.CompilationTask task = compiler.getTask(
-            null, fileManager, diagnostics, List.of("-proc:only".equals("") ? "" : "-Xlint:none"),
+            null, fileManager, diagnostics, options,
             null, sources
         );
         task.setProcessors(processors);
