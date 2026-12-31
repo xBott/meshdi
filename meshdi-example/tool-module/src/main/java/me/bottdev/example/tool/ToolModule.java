@@ -7,30 +7,13 @@ import me.bottdev.meshdi.api.annotations.Component;
 import me.bottdev.meshdi.api.annotations.Dependency;
 import me.bottdev.meshdi.api.annotations.OnLifecycleEvent;
 import me.bottdev.example.root.RootModule;
-import me.bottdev.meshdi.moduleit.api.annotations.DependsOn;
-import me.bottdev.meshdi.moduleit.api.annotations.Library;
 import me.bottdev.meshdi.moduleit.api.annotations.Module;
-import me.bottdev.meshdi.moduleit.api.annotations.Repository;
 import okhttp3.*;
 
 import java.io.IOException;
 
 @Component(init = InitializationStrategy.EAGER)
-@Module(
-        id = "tool",
-        version = "0.0.1",
-        apiVersion = "*",
-        dependencies = {
-                @DependsOn(id = "root")
-        },
-        repositories = {
-                @Repository(id = "nimbra-reposilite", url = "https://reposlite.nimbra.net/snapshots")
-        },
-        libraries = {
-                @Library("com.squareup.okhttp3:okhttp:5.0.0-alpha.12"),
-                @Library("me.bottdev:kern-struct:0.0.44-SNAPSHOT")
-        }
-)
+@Module(id = "tool")
 public class ToolModule {
 
     private final RootModule rootModule;

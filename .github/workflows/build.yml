@@ -27,6 +27,9 @@ jobs:
 
       - run: ./gradlew build
 
+      # A separate build that applies the Gradle plugin of this repository.
+      - run: ./gradlew -p meshdi-example build assembleExample
+
   # Pushes to main publish a snapshot, tags such as v0.1.0 publish a release, signed if SIGNING_KEY is set.
   publish:
     needs: test

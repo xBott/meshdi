@@ -244,10 +244,10 @@ Problems are reported as diagnostics, and a module that fails to start is rolled
 
 > Modules run with the full rights of the application. Load only modules that you trust.
 
-There is a complete application with two modules in `meshdi-example`:
+There is a complete application with two modules in `meshdi-example`. It is a build of its own, and its modules use the Gradle plugin from this repository:
 
 ```bash
-./gradlew runExample
+./gradlew -p meshdi-example runExample
 ```
 
 ## Building

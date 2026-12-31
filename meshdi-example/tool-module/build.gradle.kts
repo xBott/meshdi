@@ -1,20 +1,12 @@
-dependencies {
-
-    annotationProcessor(project(":meshdi-processor"))
-    annotationProcessor(project(":meshdi-moduleit:processor"))
-
-    compileOnly(project(":meshdi-example:root-module"))
-    compileOnly("com.squareup.okhttp3:okhttp:5.0.0-alpha.12")
-
+plugins {
+    id("me.bottdev.meshdi.module")
 }
 
-// Where the runnable example is assembled. Override with -Pmeshdi.example.dir=/some/path
-val exampleRunDir = providers.gradleProperty("meshdi.example.dir")
-    .map { rootProject.layout.projectDirectory.dir(it) }
-    .orElse(rootProject.layout.buildDirectory.dir("example-run"))
+version = "0.0.1"
 
-tasks.register<Copy>("copyJar") {
-    dependsOn(tasks.jar)
-    from(tasks.jar.get().outputs.files)
-    into(exampleRunDir.map { it.dir("modules") })
+dependencies {
+    moduleDependency(project(":root-module"))
+    sharedLibrary("com.squareup.okhttp3:okhttp:5.0.0-alpha.12")
+    // MeshDI itself brings a newer version. The two exclamation marks keep this one.
+    sharedLibrary("me.bottdev:kern-struct:0.0.44-SNAPSHOT!!")
 }

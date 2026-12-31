@@ -8,7 +8,6 @@ import me.bottdev.meshdi.moduleit.api.annotations.Module;
 @Component
 @Module(
         id = "root",
-        version = "0.0.1",
         exports = { "me.bottdev.example.root" }
 )
 public class RootModule {

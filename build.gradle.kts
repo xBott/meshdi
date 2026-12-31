@@ -110,82 +110,78 @@ subprojects {
 
     }
 
-    if (!project.path.startsWith(":meshdi-example")) {
+    java {
+        withSourcesJar()
+        withJavadocJar()
+    }
 
-        java {
-            withSourcesJar()
-            withJavadocJar()
+    tasks.withType<Javadoc>().configureEach {
+        (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
+    }
+
+    val hasCredentials = repoUsername != null && repoPassword != null
+    val checkCredentials = tasks.register("checkCredentials") {
+        doLast {
+            if (!hasCredentials) throw GradleException(
+                "Publishing needs REPO_USERNAME and REPO_PASSWORD, set in .env or as environment variables"
+            )
         }
+    }
+    tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(checkCredentials) }
 
-        tasks.withType<Javadoc>().configureEach {
-            (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
-        }
+    if (childProjects.isNotEmpty()) {
+        tasks.withType<AbstractPublishToMaven>().configureEach { enabled = false }
+    }
 
-        val hasCredentials = repoUsername != null && repoPassword != null
-        val checkCredentials = tasks.register("checkCredentials") {
-            doLast {
-                if (!hasCredentials) throw GradleException(
-                    "Publishing needs REPO_USERNAME and REPO_PASSWORD, set in .env or as environment variables"
-                )
-            }
-        }
-        tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(checkCredentials) }
+    publishing {
+        repositories {
+            maven {
 
-        if (childProjects.isNotEmpty()) {
-            tasks.withType<AbstractPublishToMaven>().configureEach { enabled = false }
-        }
+                name = project.name
+                url = if (version.toString().endsWith("-SNAPSHOT"))
+                    uri("https://reposlite.nimbra.net/snapshots")
+                else
+                    uri("https://reposlite.nimbra.net/releases")
 
-        publishing {
-            repositories {
-                maven {
-
-                    name = project.name
-                    url = if (version.toString().endsWith("-SNAPSHOT"))
-                        uri("https://reposlite.nimbra.net/snapshots")
-                    else
-                        uri("https://reposlite.nimbra.net/releases")
-
-                    credentials {
-                        username = repoUsername
-                        password = repoPassword
-                    }
-
-                    authentication {
-                        create<BasicAuthentication>("basic")
-                    }
-                }
-            }
-
-            publications {
-                // The java-gradle-plugin plugin creates the publications of the Gradle plugin itself.
-                if (project.path != gradlePluginProject) create<MavenPublication>("maven") {
-                    groupId = "me.bottdev"
-                    artifactId = project.path.substring(1).replace(":", "-")
-                    version = "${project.version}"
-                    from(components["java"])
+                credentials {
+                    username = repoUsername
+                    password = repoPassword
                 }
 
-                withType<MavenPublication>().configureEach {
-                    pom {
-                        licenses {
-                            license {
-                                name = "Apache-2.0"
-                                url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
-                            }
+                authentication {
+                    create<BasicAuthentication>("basic")
+                }
+            }
+        }
+
+        publications {
+            // The java-gradle-plugin plugin creates the publications of the Gradle plugin itself.
+            if (project.path != gradlePluginProject) create<MavenPublication>("maven") {
+                groupId = "me.bottdev"
+                artifactId = project.path.substring(1).replace(":", "-")
+                version = "${project.version}"
+                from(components["java"])
+            }
+
+            withType<MavenPublication>().configureEach {
+                pom {
+                    licenses {
+                        license {
+                            name = "Apache-2.0"
+                            url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
                         }
                     }
-
                 }
+
             }
         }
+    }
 
-        if (signingKey != null && !version.toString().endsWith("-SNAPSHOT")) {
-            configure<SigningExtension> {
-                useInMemoryPgpKeys(signingKey, signingPassword)
-                sign(publishing.publications)
-            }
+    if (signingKey != null && !version.toString().endsWith("-SNAPSHOT")) {
+        configure<SigningExtension> {
+            useInMemoryPgpKeys(signingKey, signingPassword)
+            sign(publishing.publications)
         }
-
     }
 
     tasks.withType<Jar>().configureEach {
@@ -201,7 +197,6 @@ subprojects {
 val coreProjects = listOf(":meshdi-api", ":meshdi-core", ":meshdi-processor")
 val moduleitProjects = listOf(":meshdi-moduleit:api", ":meshdi-moduleit:core", ":meshdi-moduleit:processor")
 val libraryProjects = coreProjects + moduleitProjects + gradlePluginProject
-val exampleModuleProjects = listOf(":meshdi-example:root-module", ":meshdi-example:tool-module")
 
 fun tasksOf(projects: List<String>, task: String) = projects.map { "$it:$task" }
 
@@ -261,14 +256,14 @@ registerTestGroup(
 
 tasks.register("quickCheck") {
     group = "meshdi"
-    description = "Compiles everything, examples included, and runs the unit tests. No Javadoc, no jars."
-    dependsOn(tasksOf(libraryProjects + exampleModuleProjects + ":meshdi-example:app", "testClasses"))
+    description = "Compiles everything and runs the unit tests. No Javadoc, no jars."
+    dependsOn(tasksOf(libraryProjects, "testClasses"))
     dependsOn(tasksOf(libraryProjects, "unitTest"))
 }
 
 tasks.register("buildLibs") {
     group = "meshdi"
-    description = "Builds the library projects (jars, sources, Javadoc) and runs all their tests. Skips the examples."
+    description = "Builds the library projects (jars, sources, Javadoc) and runs all their tests."
     dependsOn(tasksOf(libraryProjects, "build"))
 }
 
@@ -283,26 +278,4 @@ tasks.register("publishLibsLocal") {
     group = "meshdi"
     description = "Publishes the library projects to the local Maven repository (~/.m2) for use in other builds."
     dependsOn(tasksOf(libraryProjects, "publishToMavenLocal"))
-}
-
-tasks.register("assembleExample") {
-    group = "meshdi"
-    description = "Assembles the runnable example (host jar plus module jars) into build/example-run."
-    dependsOn(tasksOf(listOf(":meshdi-example:app") + exampleModuleProjects, "copyJar"))
-}
-
-tasks.register("runExample") {
-    group = "meshdi"
-    description = "Assembles the example and runs it from build/example-run."
-    dependsOn(":meshdi-example:app:runExample")
-}
-
-val exampleRunDir: Any = providers.gradleProperty("meshdi.example.dir").orNull
-    ?.let { file(it) }
-    ?: layout.buildDirectory.dir("example-run")
-
-tasks.register<Delete>("cleanExample") {
-    group = "meshdi"
-    description = "Deletes build/example-run (or -Pmeshdi.example.dir), including the libraries the example downloaded."
-    delete(exampleRunDir)
 }
