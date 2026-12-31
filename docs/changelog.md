@@ -17,13 +17,22 @@ Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a mino
 - **Breaking:** a class that is registered with `construct` or created with `autowire`, and was compiled with `link`, must be compiled again. Otherwise its optional dependencies are treated as required. Compiled `@Component` classes keep working.
 - `dependsOn` with a `DependencyLink` is deprecated. Use it with a `BeanRelation`.
 
+**meshdi-moduleit**
+- A repository of a module that has the same address as one of the host is treated as the one of the host, even if its id is different. Before, it was reported as rejected.
+- An invalid module version, such as `1.x`, is a compile error. Before, the jar was rejected when the application resolved it.
+
 ### Added
+
+**meshdi-gradle-plugin**
+- The Gradle plugin `me.bottdev.meshdi.module` sets up a module project. It adds MeshDI, uses the version of the Gradle project for the module, and turns every `moduleDependency` into a dependency between modules.
+- `sharedLibrary`, `isolatedLibrary` and `library` in the build script declare the libraries of a module. Isolated libraries also bring the repositories of the build.
 
 **meshdi-api**
 - `BeanRelation` says where a dependency comes from. `EXTERNAL` is a bean of another context or module and is checked when the context starts. `PROVIDED` is a bean that is added to the context by hand and is checked when the context is built. Neither can be `null`.
 
 **meshdi-moduleit**
 - `ModuleContextCustomizer` lets the host add its own beans to the context of every module. Set it with `contextCustomizer` of `SimpleModuleManager`.
+- `version` of `@Module` can be left out if the build sets it.
 
 ## 0.1.0 (2026-12-26)
 

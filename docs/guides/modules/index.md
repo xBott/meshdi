@@ -19,6 +19,12 @@ A module runs with the full rights of the application. Load only modules that yo
 
 ## Build script
 
+:::tip
+
+The [Gradle plugin](gradle-plugin.md) sets this up for you, and also fills in the version, the dependencies and the libraries of the module. This page shows how to do it by hand.
+
+:::
+
 A module needs the API and both annotation processors:
 
 ```kotlin title="greeter/build.gradle.kts"

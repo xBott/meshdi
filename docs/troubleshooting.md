@@ -57,6 +57,14 @@ A constructor of a component throws a checked exception. Catch it in the constru
 
 Java took `java.lang.Module`. Import `me.bottdev.meshdi.moduleit.api.annotations.Module` by name.
 
+### Module "..." has no version
+
+Set `version` in `@Module`. With the [Gradle plugin](guides/modules/gradle-plugin.md#version-of-the-module) you can set the version of the Gradle project instead.
+
+### Module version has incorrect format
+
+Use a full version, such as `1.0.0`. `1.0` and `1.x` are not valid.
+
 ## Errors when the application runs
 
 ### No binding found for ...
@@ -116,7 +124,7 @@ Add or update the missing module, or remove the one that needs it.
 
 ### Candidate ... has an invalid module descriptor
 
-- `invalid version`: use a full version in `@Module`, such as `1.0.0`. The compiler does not find this mistake.
+- `invalid version`: use a full version in `@Module`, such as `1.0.0`. Since `0.2.0` the compiler reports this mistake.
 - `has no 'format' entry`: the module was built with a version before 0.1.0. Build it again.
 
 ### Failed to start context of module

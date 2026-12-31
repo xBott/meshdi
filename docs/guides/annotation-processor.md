@@ -13,7 +13,7 @@ MeshDI has two annotation processors:
 | `meshdi-processor` | `@Component` | A definition class for each component, and a list of them |
 | `meshdi-moduleit-processor` | `@Module` | The file `META-INF/meshdi-module` |
 
-An application needs only the first one. A module needs both. They run only if you add them as `annotationProcessor`, in every Gradle project that has components.
+An application needs only the first one. A module needs both. They run only if you add them as `annotationProcessor`, in every Gradle project that has components. For modules, the [Gradle plugin](modules/gradle-plugin.md) adds them.
 
 ## What is generated
 
@@ -63,7 +63,7 @@ The build fails if:
 - a lifecycle method is private or static, has parameters, or does not return `void`
 - `@Component` is on something that is not a class
 - a project has more than one `@Module`
-- a version range, a library or a repository of a module is not valid
+- a version, a version range, a library or a repository of a module is not valid
 
 [Troubleshooting](../troubleshooting.md#compile-errors) explains the messages.
 
@@ -71,7 +71,6 @@ The build fails if:
 
 - **Beans from outside the project.** The processor sees only components of the project that it compiles. Mark every other bean with its [relation](components.md#where-a-dependency-comes-from). `PROVIDED` beans are checked when the context is built, and `EXTERNAL` beans when it starts.
 - **Manual bindings.** They are checked when `build()` runs.
-- **The version of a module.** An invalid one, such as `version = "1.x"`, compiles, and the jar is rejected when the application resolves it. Use a full version, such as `1.0.0`.
 - **Nested classes.** A component inside another class compiles, but the context cannot find it. Use top-level classes.
 
 ## Several projects and fat jars

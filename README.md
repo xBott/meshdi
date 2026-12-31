@@ -12,6 +12,7 @@ MeshDI is a dependency injection framework for Java. It checks dependencies at c
 | `meshdi-processor` | Annotation processor that finds components, checks their dependencies and generates their definitions |
 | `meshdi-moduleit-core` | Loads, starts, stops and unloads modules from jars, each with its own class loader |
 | `meshdi-moduleit-processor` | Annotation processor that writes the descriptor of a module into its jar |
+| `meshdi-gradle-plugin` | Gradle plugin that sets up a module project |
 
 `meshdi-api` and `meshdi-moduleit-api` contain the shared interfaces and annotations and are added automatically.
 
@@ -42,6 +43,8 @@ dependencies {
     annotationProcessor("me.bottdev:meshdi-moduleit-processor:<version>")
 }
 ```
+
+Since version `0.2.0`, the Gradle plugin `me.bottdev.meshdi.module` does this for you, and also fills in the version, the dependencies and the libraries of the module. The [guide](docs/guides/modules/gradle-plugin.md) shows how to use it.
 
 ## Examples
 

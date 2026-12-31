@@ -41,6 +41,12 @@ public class Tool {
 
 Add the same libraries to the build script as `compileOnly`. Dependencies of a library are downloaded too.
 
+:::tip
+
+With the [Gradle plugin](gradle-plugin.md#libraries) you write a library only once, as `sharedLibrary` or `isolatedLibrary` in the build script.
+
+:::
+
 ## Shared or isolated
 
 | | `SHARED` (default) | `ISOLATED` |
@@ -82,7 +88,7 @@ public class PrivateTool {
 }
 ```
 
-The address must use `https`. To allow only some repositories, set a policy in the host:
+The address must use `https`. The id must not be one that the host uses for another address. To allow only some repositories, set a policy in the host:
 
 ```java
 MavenResolverLibraryLoader libraries = MavenResolverLibraryLoader.builder()

@@ -49,7 +49,7 @@ Declares a module, once in a project. [Guide](guides/modules/index.md)
 | Option | Type | Default | Meaning |
 |---|---|---|---|
 | `id` | `String` | required | Unique id |
-| `version` | `String` | required | Full version, such as `1.0.0` |
+| `version` | `String` | version of the build | Full version, such as `1.0.0`. Required without the [Gradle plugin](#gradle-plugin) |
 | `apiVersion` | `String` | `*` | Range of application versions that the module works with |
 | `dependencies` | `@DependsOn[]` | none | Modules that this one uses |
 | `exports` | `String[]` | none | Packages that dependent modules can use, without subpackages |
@@ -78,6 +78,20 @@ Declares a module, once in a project. [Guide](guides/modules/index.md)
 |---|---|---|---|
 | `id` | `String` | required | Name of the repository |
 | `url` | `String` | required | Address, must use `https` |
+
+## Gradle plugin
+
+`me.bottdev.meshdi.module`, since `0.2.0`. [Guide](guides/modules/gradle-plugin.md)
+
+| Name | Kind | Meaning |
+|---|---|---|
+| `moduleDependency` | Configuration | Other modules that this one uses |
+| `sharedLibrary` | Configuration | Libraries that all modules share |
+| `isolatedLibrary` | Configuration | Libraries only for this module |
+| `library(library, scope)` | Function in `dependencies` | Adds to one of the two. Without a scope the library is shared |
+| `meshdi.repository(id, url)` | Function | Adds a repository for isolated libraries |
+| `meshdi.version` | Option | Version of MeshDI. Default is the version of the plugin |
+| `moduleBuildInfo` | Task | Writes the values of the build for the annotation processor. Runs before `compileJava` |
 
 ## Context builder
 
