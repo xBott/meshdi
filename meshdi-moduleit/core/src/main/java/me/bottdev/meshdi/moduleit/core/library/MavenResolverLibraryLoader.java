@@ -396,8 +396,9 @@ public class MavenResolverLibraryLoader implements ModuleLibraryLoader, AutoClos
                 .anyMatch(library -> library.scope() == LibraryScope.ISOLATED);
 
         for (RepositoryDeclaration declaration : handle.descriptor().repositories()) {
+            if (isHostRepository(declaration)) continue;
             if (byId.containsKey(declaration.id())) {
-                if (hasIsolated && !isHostRepository(declaration)) reject(sink, moduleId, declaration,
+                if (hasIsolated) reject(sink, moduleId, declaration,
                         "a repository with this id is already defined and cannot be replaced by a module");
                 continue;
             }
@@ -411,9 +412,15 @@ public class MavenResolverLibraryLoader implements ModuleLibraryLoader, AutoClos
         return List.copyOf(byId.values());
     }
 
+    /// Only the url counts. A module can know the same repository under another id, for example because its build
+    /// tool has another name for Maven Central.
     private boolean isHostRepository(RepositoryDeclaration declaration) {
-        return repositories.stream().anyMatch(repository ->
-                repository.getId().equals(declaration.id()) && repository.getUrl().equals(declaration.url()));
+        String url = withoutTrailingSlash(declaration.url());
+        return repositories.stream().anyMatch(repository -> withoutTrailingSlash(repository.getUrl()).equals(url));
+    }
+
+    private static String withoutTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
     private void reportRepositoriesIgnoredForShared(

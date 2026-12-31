@@ -276,6 +276,30 @@ class MavenResolverLibraryLoaderTest {
         }
 
         @Test
+        void shouldTreatModuleRepositoryAsHostRepository_whenOnlyIdAndTrailingSlashDiffer() {
+            // Given
+            FakeMavenRepository hostRepository = new FakeMavenRepository(repositoryDir.resolve("host-repo"));
+            hostRepository.jar("org.example:common:1.0").jar("org.example:own:1.0");
+            String url = hostRepository.url().replaceAll("/$", "");
+            ModuleHandle handle = module(
+                    "m",
+                    Set.of(new RepositoryDeclaration("MavenRepo", url + "/")),
+                    shared("org.example:common:1.0"),
+                    isolated("org.example:own:1.0")
+            );
+
+            // When
+            ModuleLibrariesResult result;
+            try (MavenResolverLibraryLoader hostLoader = newLoader(false, new RepositoryDeclaration("central", url))) {
+                result = hostLoader.loadAll(List.of(handle), sink).orTimeout(30, TimeUnit.SECONDS).join();
+            }
+
+            // Then
+            assertThat(result.failed()).isFalse();
+            assertThat(diagnostics).noneMatch(LibraryLoadDiagnostic.RepositoryRejected.class::isInstance);
+        }
+
+        @Test
         void shouldRejectInsecureModuleRepository_byDefault() {
             // Given: the default policy is https only, and the fake repository is a file:// url.
             FakeMavenRepository moduleRepository = new FakeMavenRepository(repositoryDir.resolve("module-repo"));
