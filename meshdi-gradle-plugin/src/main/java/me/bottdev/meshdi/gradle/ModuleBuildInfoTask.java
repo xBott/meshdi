@@ -26,6 +26,7 @@ import java.nio.file.Files;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -41,14 +42,49 @@ public abstract class ModuleBuildInfoTask extends DefaultTask {
     /// Layout of the descriptor that this version of the plugin can read.
     private static final String DESCRIPTOR_FORMAT = "1";
 
+    /// Versions of MeshDI whose annotation processor ignores the values that were added in 0.3.0.
+    private static final Pattern BEFORE_0_3 = Pattern.compile("0\\.[0-2]\\..*");
+
     private record ModuleDependency(String version, String source) {}
 
-    /// Returns the version of the project. Not set if the project has none.
+    /// Returns the id of the module. Not set if the build script has none.
     ///
-    /// @return the version of the project
+    /// @return the id of the module
+    @Input
+    @Optional
+    public abstract Property<String> getModuleId();
+
+    /// Returns the packages that other modules can use.
+    ///
+    /// @return the exported packages
+    @Input
+    public abstract ListProperty<String> getExportedPackages();
+
+    /// Returns the version of the module. Not set if the project has none.
+    ///
+    /// @return the version of the module
     @Input
     @Optional
     public abstract Property<String> getModuleVersion();
+
+    /// Returns the version of MeshDI whose annotation processor reads the file.
+    ///
+    /// @return the version of MeshDI
+    @Input
+    public abstract Property<String> getMeshdiVersion();
+
+    /// Returns the range of application versions. Not set if the build script has none.
+    ///
+    /// @return the range of application versions
+    @Input
+    @Optional
+    public abstract Property<String> getApiVersion();
+
+    /// Returns what the module needs from other modules by their id. It replaces the values of a jar with the same id.
+    ///
+    /// @return the modules that are declared without a jar
+    @Input
+    public abstract MapProperty<String, ModuleRequirement> getRequiredModules();
 
     /// Returns the jars of the modules that the project depends on.
     ///
@@ -109,13 +145,25 @@ public abstract class ModuleBuildInfoTask extends DefaultTask {
                     + source + " have the same module id \"" + id + "\".");
         }
 
+        Map<String, ModuleRequirement> requirements = new TreeMap<>();
+        dependencies.forEach((id, dependency) ->
+                requirements.put(id, ModuleRequirement.required("^" + dependency.version())));
+        requirements.putAll(getRequiredModules().get());
+        checkMeshdiVersion(requirements);
+
         Map<String, String> values = new TreeMap<>();
+        if (getModuleId().isPresent()) values.put("id", getModuleId().get());
         if (getModuleVersion().isPresent()) values.put("version", getModuleVersion().get());
+        if (getApiVersion().isPresent()) values.put("apiVersion", getApiVersion().get());
         int index = 0;
-        for (Map.Entry<String, ModuleDependency> dependency : dependencies.entrySet()) {
+        for (String exported : getExportedPackages().get()) values.put("exports." + index++, exported);
+        index = 0;
+        for (Map.Entry<String, ModuleRequirement> requirement : requirements.entrySet()) {
             String prefix = "dependencies." + index++ + ".";
-            values.put(prefix + "id", dependency.getKey());
-            values.put(prefix + "version", "^" + dependency.getValue().version());
+            values.put(prefix + "id", requirement.getKey());
+            values.put(prefix + "version", requirement.getValue().version());
+            values.put(prefix + "link", requirement.getValue().link().name());
+            values.put(prefix + "order", requirement.getValue().order().name());
         }
         index = 0;
         for (Map.Entry<String, LibraryScope> library : libraries().entrySet()) {
@@ -130,6 +178,19 @@ public abstract class ModuleBuildInfoTask extends DefaultTask {
             values.put(prefix + "url", repository.getValue());
         }
         Files.writeString(getOutputFile().get().getAsFile().toPath(), encode(values), StandardCharsets.UTF_8);
+    }
+
+    /// An older annotation processor would leave out the values that it does not know, without any message.
+    private void checkMeshdiVersion(Map<String, ModuleRequirement> requirements) {
+        String version = getMeshdiVersion().get();
+        if (!BEFORE_0_3.matcher(version).matches()) return;
+        boolean usesNewValues = getModuleId().isPresent()
+                || getApiVersion().isPresent()
+                || !getExportedPackages().get().isEmpty()
+                || requirements.values().stream()
+                .anyMatch(requirement -> !requirement.equals(ModuleRequirement.required(requirement.version())));
+        if (usesNewValues) throw new GradleException("id, apiVersion, exports, and the link and order of dependsOn "
+                + "in the meshdi block need MeshDI 0.3.0 or newer, but the project uses " + version + ".");
     }
 
     /// @return the scopes of the libraries by their full coordinate.

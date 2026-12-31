@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 /// Sets up a project that builds a MeshDI module.
 ///
 /// - Adds the API and the annotation processors of MeshDI.
-/// - Gives the version of the project to the module.
+/// - Gives the version of the project and the values of [MeshdiExtension] to the module.
 /// - Turns every dependency of the configuration [#MODULE_DEPENDENCY] into a dependency between modules.
 /// - Declares the dependencies of the configurations in [LibraryScope] as libraries of the module,
 ///   and the repositories that they come from.
@@ -55,6 +55,11 @@ public class MeshdiModulePlugin implements Plugin<Project> {
 
         MeshdiExtension extension = project.getExtensions().create("meshdi", MeshdiExtension.class);
         extension.getVersion().convention(pluginVersion());
+        // The version can be set after the plugin is applied, so it is read later.
+        extension.getModuleVersion().convention(project.provider(() -> {
+            String version = project.getVersion().toString();
+            return version.equals(Project.DEFAULT_VERSION) ? null : version;
+        }));
 
         project.getExtensions().getByType(JavaPluginExtension.class)
                 .getToolchain().getLanguageVersion().convention(JavaLanguageVersion.of(JAVA_VERSION));
@@ -65,6 +70,14 @@ public class MeshdiModulePlugin implements Plugin<Project> {
         TaskProvider<ModuleBuildInfoTask> buildInfo = registerBuildInfoTask(project, moduleJars);
         addLibraries(project, buildInfo);
         addRepositories(project, extension, buildInfo);
+        buildInfo.configure(task -> {
+            task.getMeshdiVersion().set(extension.getVersion());
+            task.getModuleId().set(extension.getId());
+            task.getModuleVersion().set(extension.getModuleVersion());
+            task.getApiVersion().set(extension.getApiVersion());
+            task.getExportedPackages().set(extension.getExportedPackages());
+            task.getRequiredModules().set(extension.getModules());
+        });
 
         ModuleBuildInfoArgument argument = project.getObjects().newInstance(ModuleBuildInfoArgument.class);
         argument.getBuildInfo().set(buildInfo.flatMap(ModuleBuildInfoTask::getOutputFile));
@@ -167,11 +180,6 @@ public class MeshdiModulePlugin implements Plugin<Project> {
             Project project,
             NamedDomainObjectProvider<ResolvableConfiguration> moduleJars
     ) {
-        // The version can be set after the plugin is applied, so it is read later.
-        Provider<String> version = project.provider(() -> {
-            String value = project.getVersion().toString();
-            return value.equals(Project.DEFAULT_VERSION) ? null : value;
-        });
         ArtifactCollection artifacts = moduleJars.get().getIncoming().getArtifacts();
         Provider<Map<String, String>> names = artifacts.getResolvedArtifacts().map(results -> results.stream()
                 .collect(Collectors.toMap(
@@ -182,7 +190,6 @@ public class MeshdiModulePlugin implements Plugin<Project> {
 
         return project.getTasks().register(BUILD_INFO_TASK, ModuleBuildInfoTask.class, task -> {
             task.setDescription("Writes what the build knows about the module for the MeshDI annotation processor.");
-            task.getModuleVersion().set(version);
             task.getModuleJars().from(artifacts.getArtifactFiles());
             task.getDependencyNames().set(names);
             task.getOutputFile().set(project.getLayout().getBuildDirectory().file("meshdi/module-build.properties"));

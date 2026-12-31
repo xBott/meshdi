@@ -45,6 +45,7 @@ class MeshdiModulePluginIntegrationTest {
     static void createRepository() throws IOException {
         repository = new TestMavenRepository(repositoryDirectory);
         repository.addMeshdi(VERSION);
+        repository.addMeshdi("0.2.0");
         repository.addJar("com.example", "clock", "0.3.0",
                 Map.of("META-INF/meshdi-module", "format=1\nid=clock\nversion=0.3.0\napiVersion=*\n"));
         repository.addJar("com.example", "other-clock", "1.0.0",
@@ -219,6 +220,152 @@ class MeshdiModulePluginIntegrationTest {
                 .containsEntry("dependencies.1.id", "clock")
                 .containsEntry("dependencies.1.version", "^0.3.0")
                 .doesNotContainKey("dependencies.2.id");
+    }
+
+    @Test
+    @DisplayName("apiVersion and dependsOn follow the version of the project, so a module needs no constants")
+    void moduleSettings() throws IOException {
+        writeStandaloneWelcome();
+        write("welcome/build.gradle.kts", PLUGIN + """
+                version = providers.gradleProperty("moduleVersion").get()
+                meshdi {
+                    apiVersion = "=${project.version}"
+                    dependsOn("internal", project.version)
+                }
+                """);
+
+        for (String version : List.of("1.0.0", "1.1.0-SNAPSHOT")) {
+            gradle(":welcome:jar", "-PmoduleVersion=" + version).build();
+
+            assertThat(descriptor("welcome", version))
+                    .containsEntry("version", version)
+                    .containsEntry("apiVersion", "=" + version)
+                    .containsEntry("dependencies.0.id", "internal")
+                    .containsEntry("dependencies.0.version", version)
+                    .containsEntry("dependencies.0.link", "REQUIRED")
+                    .containsEntry("dependencies.0.order", "AFTER");
+        }
+        assertThat(gradle(":welcome:jar", "-PmoduleVersion=1.1.0-SNAPSHOT").build().getOutput())
+                .contains("Reusing configuration cache");
+    }
+
+    @Test
+    @DisplayName("a module that is described only in the build script starts in a real module manager")
+    void moduleWithoutAnnotationValues() throws Exception {
+        String greeter = Files.readString(project.resolve("greeter/src/main/java/com/example/greeter/Greeter.java"));
+        write("greeter/src/main/java/com/example/greeter/Greeter.java",
+                greeter.replaceAll("@Module\\(.*\\)", "@Module"));
+        write("greeter/build.gradle.kts", PLUGIN + """
+                version = "1.2.0"
+                meshdi {
+                    id = "greeter"
+                    moduleVersion = "1.5.0"
+                    exports("com.example.greeter")
+                }
+                """);
+        gradle("jar").build();
+
+        assertThat(descriptor("greeter", "1.2.0"))
+                .containsEntry("id", "greeter")
+                .containsEntry("version", "1.5.0")
+                .containsEntry("exports.0", "com.example.greeter");
+        assertThat(descriptor("welcome", "1.0.0")).containsEntry("dependencies.0.version", "^1.5.0");
+
+        Path modules = Files.createDirectory(project.resolve("modules"));
+        Files.copy(jar("greeter", "1.2.0"), modules.resolve("greeter.jar"));
+        Files.copy(jar("welcome", "1.0.0"), modules.resolve("welcome.jar"));
+        assertThat(TestModuleHost.start(modules, project.resolve("libraries"), repository.directory()))
+                .containsExactlyInAnyOrder("greeter STARTED", "welcome STARTED");
+    }
+
+    @Test
+    @DisplayName("a module that is described only in @Module keeps its values with the plugin")
+    void moduleWithAnnotationValuesOnly() throws IOException {
+        write("greeter/build.gradle.kts", PLUGIN);
+        Path source = project.resolve("greeter/src/main/java/com/example/greeter/Greeter.java");
+        write("greeter/src/main/java/com/example/greeter/Greeter.java", Files.readString(source).replaceAll(
+                "@Module\\(.*\\)", """
+                        @Module(id = "greeter", version = "1.2.0", apiVersion = "^2.0.0", exports = "com.example.greeter",
+                                dependencies = @me.bottdev.meshdi.moduleit.api.annotations.DependsOn(id = "internal"))
+                        """));
+
+        gradle(":greeter:jar").build();
+
+        Properties descriptor = new Properties();
+        try (var zip = new java.util.zip.ZipFile(project.resolve("greeter/build/libs/greeter.jar").toFile());
+             var in = zip.getInputStream(zip.getEntry("META-INF/meshdi-module"))) {
+            descriptor.load(in);
+        }
+        assertThat(descriptor)
+                .containsEntry("id", "greeter")
+                .containsEntry("version", "1.2.0")
+                .containsEntry("apiVersion", "^2.0.0")
+                .containsEntry("exports.0", "com.example.greeter")
+                .containsEntry("dependencies.0.id", "internal")
+                .doesNotContainKey("dependencies.1.id");
+    }
+
+    @Test
+    @DisplayName("dependsOn changes the entry of a moduleDependency, also in a Groovy build script")
+    void dependsOnReplacesModuleDependency() throws IOException {
+        Files.delete(project.resolve("welcome/build.gradle.kts"));
+        write("welcome/build.gradle", """
+                import me.bottdev.meshdi.gradle.DependencyLink
+                import me.bottdev.meshdi.gradle.DependOrder
+
+                plugins { id 'me.bottdev.meshdi.module' }
+
+                version = '1.0.0'
+
+                dependencies {
+                    moduleDependency project(':greeter')
+                }
+
+                meshdi {
+                    id = 'welcome'
+                    exports 'com.example.welcome', 'com.example.welcome.api'
+                    apiVersion = '^2.0.0'
+                    dependsOn 'greeter', '>=1.0.0', DependencyLink.OPTIONAL
+                    dependsOn 'internal', project.version, DependencyLink.REQUIRED, DependOrder.BEFORE
+                    dependsOn 'other'
+                }
+                """);
+
+        gradle(":welcome:jar").build();
+
+        assertThat(descriptor("welcome", "1.0.0"))
+                .containsEntry("exports.0", "com.example.welcome")
+                .containsEntry("exports.1", "com.example.welcome.api")
+                .containsEntry("apiVersion", "^2.0.0")
+                .containsEntry("dependencies.0.id", "greeter")
+                .containsEntry("dependencies.0.version", ">=1.0.0")
+                .containsEntry("dependencies.0.link", "OPTIONAL")
+                .containsEntry("dependencies.1.id", "internal")
+                .containsEntry("dependencies.1.version", "1.0.0")
+                .containsEntry("dependencies.1.order", "BEFORE")
+                .containsEntry("dependencies.2.id", "other")
+                .containsEntry("dependencies.2.version", "*")
+                .doesNotContainKey("dependencies.3.id");
+    }
+
+    @Test
+    @DisplayName("mistakes in the meshdi block fail the build")
+    void invalidModuleSettings() throws IOException {
+        writeStandaloneWelcome();
+
+        assertMeshdiBlockFails("dependsOn(\"internal\", version)", "For the version of the project use project.version");
+        assertMeshdiBlockFails("apiVersion = \"=$version\"", "Module api version range has incorrect format");
+        assertMeshdiBlockFails("dependsOn(\"internal\"); dependsOn(\"internal\")", "more than one dependsOn");
+        assertMeshdiBlockFails("dependsOn(\"welcome\")", "depends on a module with the same id");
+        assertMeshdiBlockFails("id = \"other\"", "in @Module, but \"other\" in the build");
+        for (String option : List.of("apiVersion = \"*\"", "id = \"welcome\"", "exports(\"com.example\")")) {
+            assertMeshdiBlockFails("version = \"0.2.0\"; " + option, "need MeshDI 0.3.0 or newer");
+        }
+    }
+
+    private void assertMeshdiBlockFails(String content, String message) throws IOException {
+        write("welcome/build.gradle.kts", welcomeBuild("") + "meshdi { " + content + " }");
+        assertThat(gradle(":welcome:jar").buildAndFail().getOutput()).contains(message);
     }
 
     @Test
