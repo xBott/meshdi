@@ -141,6 +141,15 @@ public class ModuleMetaProcessor extends AbstractMetaProcessor {
         return RepositoryDeclaration.isSecureUrl(urlString);
     }
 
+    /// The parser does not throw for a text that is not a range. It returns a range without any version.
+    private static boolean isValidRange(String range) {
+        try {
+            return !RangeListFactory.create(range).get().isEmpty();
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
     private boolean isValidMavenCoordinate(String coordinate) {
         if (coordinate == null || coordinate.trim().isEmpty()) {
             return false;
@@ -169,10 +178,13 @@ public class ModuleMetaProcessor extends AbstractMetaProcessor {
         builder.select(ModelKind.CLASS, Module.class)
                 .map(model -> {
                     Module module = model.annotation(Module.class).orElseThrow();
-                    String id = module.id();
                     ModuleBuildInfo build = buildInfo();
+                    String id = module.id().isBlank() ? build.id() : module.id();
                     String version = module.version().isBlank() ? build.version() : module.version();
-                    String apiVersion = module.apiVersion();
+                    String apiVersion = Stream.of(module.apiVersion(), build.apiVersion(), "*")
+                            .filter(range -> !range.isBlank())
+                            .findFirst()
+                            .orElseThrow();
 
                     List<DependencyRepresentation> declared = Arrays.stream(module.dependencies())
                             .map(dependsOn -> new DependencyRepresentation(
@@ -184,7 +196,9 @@ public class ModuleMetaProcessor extends AbstractMetaProcessor {
                             ).toList();
                     List<DependencyRepresentation> dependencies = mergeDependencies(declared, build.dependencies());
 
-                    String[] exports = module.exports();
+                    String[] exports = Stream.concat(Arrays.stream(module.exports()), build.exports().stream())
+                            .distinct()
+                            .toArray(String[]::new);
 
                     List<RepositoryRepresentation> declaredRepositories = Arrays.stream(module.repositories())
                             .map(repository -> new RepositoryRepresentation(repository.id(), repository.url()))
@@ -211,6 +225,17 @@ public class ModuleMetaProcessor extends AbstractMetaProcessor {
                 })
                 .validate(rules -> rules
                         .rule(_ -> discovered == null ? ok() : error("Project can contain only one module."))
+                        .rule(representation -> representation.id().isBlank()
+                                ? error("The module has no id. Set it in @Module, or in the meshdi block of the build "
+                                        + "script if you use the MeshDI plugin.")
+                                : ok())
+                        .rule(representation -> {
+                            String fromBuild = buildInfo().id();
+                            return fromBuild.isBlank() || fromBuild.equals(representation.id()) ? ok() : error(
+                                    "The module has the id \"" + representation.id() + "\" in @Module, but \""
+                                            + fromBuild + "\" in the build. Set it in one place only."
+                            );
+                        })
                         .rule(representation -> {
                             if (representation.version().isBlank()) return error(
                                     "Module \"" + representation.id() + "\" has no version. " +
@@ -232,34 +257,21 @@ public class ModuleMetaProcessor extends AbstractMetaProcessor {
                                     : ok();
                         })
                         .rule(representation -> {
-                            try {
-                                RangeListFactory.create(representation.apiVersion());
-                                return ok();
-
-                            } catch (Exception ex) {
-                                return error(
-                                        "Module api version range has incorrect format: " +
-                                                representation.apiVersion() +
-                                                ". Follow SemVer format: "
-                                );
-
-                            }
+                            return isValidRange(representation.apiVersion()) ? ok() : error(
+                                    "Module api version range has incorrect format: " +
+                                            representation.apiVersion() +
+                                            ". Follow SemVer format, such as >=1.0.0 <2.0.0."
+                            );
                         })
                         .rule(representation -> {
                             for (DependencyRepresentation dependency : representation.dependencies()) {
-                                try {
-                                    RangeListFactory.create(dependency.version());
-
-                                } catch (Exception ex) {
-                                    return error(
-                                            "Version range of module's dependency \"" +
-                                                    dependency.id() +
-                                                    "\" has incorrect format: " +
-                                                    dependency.version() +
-                                                    ". Follow SemVer format."
-                                    );
-
-                                }
+                                if (!isValidRange(dependency.version())) return error(
+                                        "Version range of module's dependency \"" +
+                                                dependency.id() +
+                                                "\" has incorrect format: " +
+                                                dependency.version() +
+                                                ". Follow SemVer format."
+                                );
                             }
                             return ok();
                         })

@@ -129,6 +129,92 @@ class ModuleMetaProcessorTest {
     }
 
     @Test
+    @DisplayName("an annotation without values takes everything from the build")
+    void everythingFromTheBuild() throws IOException {
+        ModuleDescriptor descriptor = descriptor(compile("", """
+                id=main
+                version=1.0.0
+                exports.0=test
+                exports.1=test.api
+                """));
+
+        assertThat(descriptor.id()).isEqualTo("main");
+        assertThat(descriptor.version()).isEqualTo("1.0.0");
+        assertThat(descriptor.exports()).containsExactlyInAnyOrder("test", "test.api");
+    }
+
+    @Test
+    @DisplayName("the same id can be in both places, and exports of both are used once")
+    void idAndExportsOfBoth() throws IOException {
+        ModuleDescriptor descriptor = descriptor(compile(
+                "id = \"main\", version = \"1.0.0\", exports = \"test\"", "id=main\nexports.0=test\nexports.1=test.api"));
+
+        assertThat(descriptor.id()).isEqualTo("main");
+        assertThat(descriptor.exports()).containsExactlyInAnyOrder("test", "test.api");
+    }
+
+    @Test
+    @DisplayName("another id in the build is an error")
+    void differentIds() throws IOException {
+        assertThat(compile("id = \"main\", version = \"1.0.0\"", "id=other")).hadErrorContaining(
+                "The module has the id \"main\" in @Module, but \"other\" in the build");
+    }
+
+    @Test
+    @DisplayName("two modules are an error, also when both take the id of the build")
+    void twoModules() throws IOException {
+        assertThat(compile(") class Other {} @Module(", "id=main\nversion=1.0.0"))
+                .hadErrorContaining("Project can contain only one module");
+    }
+
+    @Test
+    @DisplayName("a dependency on the id that comes from the build is an error")
+    void dependencyOnIdOfTheBuild() throws IOException {
+        assertThat(compile("", "id=main\nversion=1.0.0\ndependencies.0.id=main\ndependencies.0.version=*"))
+                .hadErrorContaining("Module \"main\" depends on a module with the same id");
+    }
+
+    @Test
+    @DisplayName("a module without any id is an error")
+    void missingId() throws IOException {
+        assertThat(compile("version = \"1.0.0\"", null)).hadErrorContaining("The module has no id");
+    }
+
+    @Test
+    @DisplayName("the api version comes from the annotation, then from the build, and is * without both")
+    void apiVersion() throws IOException {
+        assertThat(descriptor(compile("id = \"main\", version = \"1.0.0\"", "")).apiVersion()).hasToString(">=0.0.0");
+        assertThat(descriptor(compile("id = \"main\", version = \"1.0.0\"", "apiVersion=^2.0.0")).apiVersion())
+                .hasToString(">=2.0.0 and <3.0.0");
+        assertThat(descriptor(compile("id = \"main\", version = \"1.0.0\", apiVersion = \"*\"", "apiVersion=^2.0.0"))
+                .apiVersion()).hasToString(">=0.0.0");
+    }
+
+    @Test
+    @DisplayName("a dependency of the build can have a link and an order")
+    void linkAndOrderOfTheBuild() throws IOException {
+        ModuleDescriptor descriptor = descriptor(compile("id = \"main\", version = \"1.0.0\"", """
+                dependencies.0.id=internal
+                dependencies.0.version=1.0.0
+                dependencies.0.link=OPTIONAL
+                dependencies.0.order=BEFORE
+                """));
+
+        assertThat(descriptor.getVersionedDependencies()).containsExactly(
+                new VersionedDependencyRequest<>("internal", DependencyLink.OPTIONAL, DependOrder.BEFORE, "1.0.0"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"=unspecified", "property 'version'"})
+    @DisplayName("a text that is not a range is an error")
+    void invalidRange(String range) throws IOException {
+        assertThat(compile("id = \"main\", version = \"1.0.0\"", "apiVersion=" + range))
+                .hadErrorContaining("Module api version range has incorrect format: " + range);
+        assertThat(compile("id = \"main\", version = \"1.0.0\", dependencies = @DependsOn(id = \"a\", version = \""
+                + range + "\")", null)).hadErrorContaining("Version range of module's dependency \"a\"");
+    }
+
+    @Test
     @DisplayName("libraries of the build are added, and one that is in both places is added once")
     void mergesLibraries() throws IOException {
         ModuleDescriptor descriptor = descriptor(compile("""
