@@ -13,7 +13,7 @@ import okhttp3.*;
 import java.io.IOException;
 
 @Component(init = InitializationStrategy.EAGER)
-@Module(id = "tool")
+@Module
 public class ToolModule {
 
     private final RootModule rootModule;

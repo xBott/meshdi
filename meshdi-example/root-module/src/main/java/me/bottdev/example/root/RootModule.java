@@ -6,10 +6,7 @@ import me.bottdev.meshdi.api.annotations.OnLifecycleEvent;
 import me.bottdev.meshdi.moduleit.api.annotations.Module;
 
 @Component
-@Module(
-        id = "root",
-        exports = { "me.bottdev.example.root" }
-)
+@Module
 public class RootModule {
 
     @OnLifecycleEvent(BeanLifecycleEventType.POST_CONSTRUCT)

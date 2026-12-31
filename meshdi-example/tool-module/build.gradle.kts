@@ -4,6 +4,11 @@ plugins {
 
 version = "0.0.1"
 
+meshdi {
+    id = "tool"
+    apiVersion = "^1.0.0"
+}
+
 dependencies {
     moduleDependency(project(":root-module"))
     sharedLibrary("com.squareup.okhttp3:okhttp:5.0.0-alpha.12")
