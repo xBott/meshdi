@@ -71,7 +71,7 @@ Use a full version, such as `1.0.0`. `1.0` and `1.x` are not valid.
 
 `context.get` did not find the bean.
 
-- If **all** components are missing, the annotation processor did not run. Add `annotationProcessor("me.bottdev:meshdi-processor:0.1.0")` to the project that has the components.
+- If **all** components are missing, the annotation processor did not run. Add `annotationProcessor("me.bottdev:meshdi-processor:0.2.0")` to the project that has the components.
 - If some are missing in a fat jar, [merge the service files](guides/annotation-processor.md#several-projects-and-fat-jars).
 - If the bean belongs to another context of a mesh, use the context that [`mesh.register` returned](guides/mesh.md#connect-two-contexts), not the original one.
 - If the context is disposed, all beans are gone.
@@ -140,7 +140,7 @@ Otherwise an eager component threw an error. Print the whole diagnostic with its
 
 ### Context "..." does not exist in a mesh
 
-A module was started before a module that it depends on. This happens after `start(id, ModuleSelectors.CASCADE)`, which [misses some dependencies](guides/modules/unloading.md#prepare-load-or-start-one-module) in 0.1.0. Use `startAll()`.
+A module was started before a module that it depends on. This happens after `start(id, ModuleSelectors.CASCADE)`, which [misses some dependencies](guides/modules/unloading.md#prepare-load-or-start-one-module) in 0.1.0 and 0.2.0. Use `startAll()`.
 
 ### Repository ... is not used
 

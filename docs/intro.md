@@ -26,11 +26,11 @@ It is probably not what you need when:
 
 ## Status
 
-The current version is **0.1.0**, the first release.
+The current version is **0.2.0**. The [changelog](changelog.md) lists what is new.
 
 :::warning
 
-MeshDI is still in development. Until `1.0.0`, a minor version can contain breaking changes. Read the [changelog](changelog.md) before you update.
+MeshDI is still in development. Until `1.0.0`, a minor version can contain breaking changes. Read the changelog before you update.
 
 :::
 

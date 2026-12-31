@@ -8,7 +8,9 @@ description: What changed in each version of MeshDI.
 
 Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a minor version can contain breaking changes.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-31)
+
+Bean relations, a context customizer for modules, and a Gradle plugin that sets up a module.
 
 ### Changed
 
@@ -18,6 +20,8 @@ Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a mino
 - `dependsOn` with a `DependencyLink` is deprecated. Use it with a `BeanRelation`.
 
 **meshdi-moduleit**
+- **Breaking:** the constructor of `SimpleModuleManager` has a new last parameter, the `ModuleContextCustomizer`. Nothing changes if you use `SimpleModuleManager.builder()`.
+- **Breaking:** `ModuleStartDiagnostic` has the new case `CustomizationFailed`. A `switch` over all cases without a `default` needs it too.
 - A repository of a module that has the same address as one of the host is treated as the one of the host, even if its id is different. Before, it was reported as rejected.
 - An invalid module version, such as `1.x`, is a compile error. Before, the jar was rejected when the application resolved it.
 

@@ -67,7 +67,7 @@ If other modules depend on the one that you replace, use `CASCADE` for both call
 
 `prepare`, `load` and `start` also take a selector, which selects the modules that this one **depends on**.
 
-:::warning Known problem in 0.1.0
+:::warning Known problem in 0.1.0 and 0.2.0
 
 For these three methods, `CASCADE` selects the direct dependencies of the module and everything that depends on those. It misses dependencies of dependencies. If `c` needs `b` and `b` needs `a`, then `start("c", CASCADE)` does not start `a`, and `b` and `c` fail to start.
 

@@ -23,8 +23,8 @@ repositories {
 }
 
 dependencies {
-    implementation("me.bottdev:meshdi-core:0.1.0")
-    annotationProcessor("me.bottdev:meshdi-processor:0.1.0")
+    implementation("me.bottdev:meshdi-core:0.2.0")
+    annotationProcessor("me.bottdev:meshdi-processor:0.2.0")
 }
 
 java {

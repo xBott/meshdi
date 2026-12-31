@@ -38,9 +38,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly("me.bottdev:meshdi-moduleit-api:0.1.0")
-    annotationProcessor("me.bottdev:meshdi-processor:0.1.0")
-    annotationProcessor("me.bottdev:meshdi-moduleit-processor:0.1.0")
+    compileOnly("me.bottdev:meshdi-moduleit-api:0.2.0")
+    annotationProcessor("me.bottdev:meshdi-processor:0.2.0")
+    annotationProcessor("me.bottdev:meshdi-moduleit-processor:0.2.0")
 }
 
 java {
@@ -94,10 +94,10 @@ repositories {
 }
 
 dependencies {
-    compileOnly("me.bottdev:meshdi-moduleit-api:0.1.0")
+    compileOnly("me.bottdev:meshdi-moduleit-api:0.2.0")
     compileOnly(project(":greeter"))
-    annotationProcessor("me.bottdev:meshdi-processor:0.1.0")
-    annotationProcessor("me.bottdev:meshdi-moduleit-processor:0.1.0")
+    annotationProcessor("me.bottdev:meshdi-processor:0.2.0")
+    annotationProcessor("me.bottdev:meshdi-moduleit-processor:0.2.0")
 }
 
 java {
