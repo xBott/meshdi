@@ -12,7 +12,10 @@ import java.lang.annotation.Target;
 public @interface Module {
 
     String id();
-    String version();
+
+    /// Full version of the module, such as `1.0.0`.
+    /// Can be left out if the build sets it, as the MeshDI plugin for Gradle does.
+    String version() default "";
     String apiVersion() default "*";
     DependsOn[] dependencies() default {};
     String[] exports() default {};
