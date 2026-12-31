@@ -4,7 +4,7 @@ on:
   push:
     branches: ["**"]
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
-    paths: ["!**/*.md", "!docs/**", "!sidebar.js"]
+    paths-ignore: ["**/*.md", "docs/**", "sidebars.js"]
   pull_request:
 
 permissions:
