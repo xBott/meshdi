@@ -13,7 +13,7 @@ MeshDI is a dependency injection framework for Java. It does three things:
 - **It connects contexts into a graph.** Each context has its own beans and sees only the contexts you connect it to. This graph is called the mesh.
 - **It loads modules while the application runs.** A module is a jar with its own class loader and its own context. You can start, stop and unload it without restarting the application.
 
-You can use the first part alone, and add the mesh and modules later.
+You can use the first part alone, and add the mesh and modules later if you need.
 
 ## When to use it
 
