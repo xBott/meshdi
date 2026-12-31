@@ -19,7 +19,7 @@ val repoUsername = credential("REPO_USERNAME")
 val repoPassword = credential("REPO_PASSWORD")
 val signingKey = credential("SIGNING_KEY")
 val signingPassword = credential("SIGNING_PASSWORD")
-val nextVersion = "0.2.0-SNAPSHOT"
+val nextVersion = "0.3.0-SNAPSHOT"
 
 allprojects {
 
