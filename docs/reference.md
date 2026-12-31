@@ -48,9 +48,9 @@ Declares a module, once in a project. [Guide](guides/modules/index.md)
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `id` | `String` | required | Unique id |
+| `id` | `String` | id of the build | Unique id. Required without the [Gradle plugin](#gradle-plugin) |
 | `version` | `String` | version of the build | Full version, such as `1.0.0`. Required without the [Gradle plugin](#gradle-plugin) |
-| `apiVersion` | `String` | `*` | Range of application versions that the module works with |
+| `apiVersion` | `String` | range of the build, or `*` | Range of application versions that the module works with |
 | `dependencies` | `@DependsOn[]` | none | Modules that this one uses |
 | `exports` | `String[]` | none | Packages that dependent modules can use, without subpackages |
 | `repositories` | `@Repository[]` | none | Repositories for isolated libraries of this module |
@@ -89,6 +89,11 @@ Declares a module, once in a project. [Guide](guides/modules/index.md)
 | `sharedLibrary` | Configuration | Libraries that all modules share |
 | `isolatedLibrary` | Configuration | Libraries only for this module |
 | `library(library, scope)` | Function in `dependencies` | Adds to one of the two. Without a scope the library is shared |
+| `meshdi.id` | Option | Id of the module. Since `0.3.0` |
+| `meshdi.moduleVersion` | Option | Version of the module. Default is the version of the project. Since `0.3.0` |
+| `meshdi.exports(packages)` | Function | Packages that other modules can use. Since `0.3.0` |
+| `meshdi.apiVersion` | Option | Range of application versions. Since `0.3.0` |
+| `meshdi.dependsOn(id, version, link, order)` | Function | Declares a dependency on a module, like `@DependsOn`. Only the id is required. Since `0.3.0` |
 | `meshdi.repository(id, url)` | Function | Adds a repository for isolated libraries |
 | `meshdi.version` | Option | Version of MeshDI. Default is the version of the plugin |
 | `moduleBuildInfo` | Task | Writes the values of the build for the annotation processor. Runs before `compileJava` |

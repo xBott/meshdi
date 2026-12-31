@@ -8,6 +8,21 @@ description: What changed in each version of MeshDI.
 
 Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a minor version can contain breaking changes.
 
+## 0.3.0 (unreleased)
+
+### Changed
+
+**meshdi-moduleit**
+- An invalid version range in `apiVersion` or `@DependsOn`, such as `=unspecified`, is a compile error. Before, it compiled and matched no version.
+
+### Added
+
+**meshdi-gradle-plugin**
+- Every value of `@Module` can be set in the build script. The `meshdi` block has the new options `id`, `moduleVersion`, `apiVersion`, `exports` and `dependsOn`. Both ways can be mixed.
+
+**meshdi-moduleit**
+- `id` of `@Module` can be left out if the build sets it.
+
 ## 0.2.0 (2026-12-31)
 
 Bean relations, a context customizer for modules, and a Gradle plugin that sets up a module.
