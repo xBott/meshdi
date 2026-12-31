@@ -46,6 +46,9 @@ val testFailFast = providers.gradleProperty("test.failFast").isPresent
 /// Test classes whose name ends with this suffix run in `integrationTest`, every other class in `unitTest`.
 val integrationTestPattern = "**/*IntegrationTest*"
 
+/// Runs inside Gradle, so it does not get the Java 25 dependencies of the other projects.
+val gradlePluginProject = ":meshdi-gradle-plugin"
+
 subprojects {
 
     apply(plugin = "java-library")
@@ -101,7 +104,9 @@ subprojects {
         compileOnly(rootProject.libs.lombok)
         annotationProcessor(rootProject.libs.lombok)
 
-        "api"(rootProject.libs.bundles.kern.default)
+        if (project.path != gradlePluginProject) {
+            "api"(rootProject.libs.bundles.kern.default)
+        }
 
     }
 
@@ -152,12 +157,15 @@ subprojects {
             }
 
             publications {
-                create<MavenPublication>("maven") {
+                // The java-gradle-plugin plugin creates the publications of the Gradle plugin itself.
+                if (project.path != gradlePluginProject) create<MavenPublication>("maven") {
                     groupId = "me.bottdev"
                     artifactId = project.path.substring(1).replace(":", "-")
                     version = "${project.version}"
                     from(components["java"])
+                }
 
+                withType<MavenPublication>().configureEach {
                     pom {
                         licenses {
                             license {
@@ -174,7 +182,7 @@ subprojects {
         if (signingKey != null && !version.toString().endsWith("-SNAPSHOT")) {
             configure<SigningExtension> {
                 useInMemoryPgpKeys(signingKey, signingPassword)
-                sign(publishing.publications["maven"])
+                sign(publishing.publications)
             }
         }
 
@@ -192,7 +200,7 @@ subprojects {
 
 val coreProjects = listOf(":meshdi-api", ":meshdi-core", ":meshdi-processor")
 val moduleitProjects = listOf(":meshdi-moduleit:api", ":meshdi-moduleit:core", ":meshdi-moduleit:processor")
-val libraryProjects = coreProjects + moduleitProjects
+val libraryProjects = coreProjects + moduleitProjects + gradlePluginProject
 val exampleModuleProjects = listOf(":meshdi-example:root-module", ":meshdi-example:tool-module")
 
 fun tasksOf(projects: List<String>, task: String) = projects.map { "$it:$task" }
